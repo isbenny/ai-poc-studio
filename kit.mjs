@@ -71,6 +71,8 @@ export const assets = [
   'mark.svg',
   'style.css',
   'studio.css',
+  'enterprise.css',
+  'trial.mjs',
   'app.mjs',
   'core.mjs',
   'video.mjs',

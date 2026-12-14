@@ -6,7 +6,7 @@ const host = '127.0.0.1:17862';
 const ollama = 'http://127.0.0.1:11434/api/';
 const files = {
   ...Object.fromEntries(
-    ['scenarios', 'studio', 'kit', 'connector', 'render', 'video', 'panels'].map((k) => [
+    ['scenarios', 'studio', 'kit', 'connector', 'render', 'video', 'panels', 'trial'].map((k) => [
       '/' + k + '.mjs',
       'text/javascript',
     ]),
@@ -14,6 +14,7 @@ const files = {
   '/LICENSE': 'text/plain',
   '/server.mjs': 'text/plain',
   '/studio.css': 'text/css',
+  '/enterprise.css': 'text/css',
   '/project.json': 'application/json',
   '/dawn.mp4': 'video/mp4',
   '/index.html': 'text/html',

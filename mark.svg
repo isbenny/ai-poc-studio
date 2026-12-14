@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 36"><path fill="#c9511d" fill-rule="evenodd" d="M16 0 32 12 16 24 0 12ZM16 7 9 12 16 17 23 12ZM0 23 5 19 16 27 27 19 32 23 16 35Z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">
+<rect width="36" height="36" rx="9" fill="#2168f8"/>
+<path fill="white" d="M8 8h13a8 8 0 0 1 0 16h-5v-5h5a3 3 0 1 0 0-6H8Z"/>
+<path fill="#85edff" d="M8 16h5v13H8Z"/>
+</svg>

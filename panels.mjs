@@ -1,3 +1,4 @@
+import { auditUI } from './trial.mjs';
 import { check_flow, plan_posts, review_stock, sampleStock } from './scenarios.mjs';
 import { parseCSV } from './core.mjs';
 import { download } from './kit.mjs';
@@ -115,9 +116,9 @@ export function mediaPanel(root, p, { save, record, esc, notify }) {
     },
   };
 }
-export function shopPanel(root, p, { record, save, esc, notify }) {
+export function shopPanel(root, p, { record, save, esc, notify, dialog }) {
   const header = ['SKU', '7天销量', '可用', '在途'];
-  root.innerHTML = `<div class="command"><label>目标天数 <input type="number" id="days" min="1" max="90" value="${p.days}"></label><button class="plain link" id="templateStock">下载样表</button><label class="button">导入 CSV<input id="orders" type="file" accept=".csv" hidden></label></div><div id="kpis"></div>
+  root.innerHTML = `<div class="command stock-tools"><label>目标天数 <input type="number" id="days" min="1" max="90" value="${p.days}"></label><button class="plain link" id="templateStock">下载样表</button><label class="button">导入 CSV<input id="orders" type="file" accept=".csv" hidden></label></div><div id="kpis"></div>
  <div class="stock-scroll"><table><thead><tr>${[...header, '建议补货', '确认'].map((v) => '<th>' + v + '</th>').join('')}</tr></thead><tbody></tbody></table></div>
  <div class="command"><small id="shopHint"></small><button class="primary" id="purchase">导出采购草稿</button></div>`;
   const el = (k) => root.querySelector('#' + k),
@@ -126,8 +127,15 @@ export function shopPanel(root, p, { record, save, esc, notify }) {
   let computed = [],
     label = '示例',
     seq = 0;
+  const audit = auditUI(document.getElementById('auditBox'), {
+    dialog,
+    save,
+    esc,
+    changed: () => recalc(false),
+  });
   function recalc(reset = true) {
-    if (reset) checks().forEach((a) => (a.checked = false));
+    const selected = checks();
+    if (reset || audit.blocked()) selected.forEach((a) => (a.checked = false));
     record('');
     try {
       const rows = Array.from(body.rows, (r) => [
@@ -135,18 +143,31 @@ export function shopPanel(root, p, { record, save, esc, notify }) {
         ...Array.from(r.querySelectorAll('input[type=number]'), (inp) => inp.valueAsNumber),
       ]);
       computed = review_stock({ rows, days: el('days').valueAsNumber });
+      if (reset) audit.update(computed, el('days').valueAsNumber);
+      document.getElementById('verdict').options[1].disabled = audit.blocked();
+      document.getElementById('demoKind').textContent = label + '数据';
       const total = computed.reduce((s, r) => s + r.qty, 0),
-        chosen = checks().filter((a) => a.checked).length;
+        chosen = selected.filter((a) => a.checked).length;
       computed.forEach((r, i) => {
-        body.rows[i].cells[4].textContent = r.qty;
-        checks()[i].disabled = !r.qty;
+        const cell = body.rows[i].cells[4];
+        cell.innerHTML =
+          '<span>' +
+          r.qty +
+          '</span><meter aria-label="补货占比" min="0" max="' +
+          Math.max(1, total) +
+          '" value="' +
+          r.qty +
+          '"></meter>';
+        selected[i].disabled = !r.qty || audit.blocked();
       });
       el('kpis').innerHTML =
-        `<div>商品数<b>${computed.length}</b></div><div>库存不足<b>${computed.filter((r) => r.qty > 0).length}</b></div><div>建议补货<b>${total} 件</b></div>`;
-      el('purchase').disabled = !chosen;
+        `<div><span>商品总数</span><b>${computed.length}</b></div><div><span>库存不足</span><b>${computed.filter((r) => r.qty > 0).length}</b></div><div><span>建议补货</span><b>${total} <small>件</small></b></div>`;
+      el('purchase').disabled = !chosen || audit.blocked();
       el('shopHint').textContent = label + ' · 已确认 ' + chosen + ' 项 · 不会下单';
+      if (audit.blocked()) el('shopHint').textContent = '核对异常，请先复核差异。';
+      if (audit.blocked()) record('核对异常，待复核');
+      else if (!chosen && audit.checked()) record('已核对 ' + computed.length + ' 项 · 尚未确认采购');
       if (chosen) {
-        const selected = checks();
         const qty = computed.reduce((sum, r, i) => sum + (selected[i].checked ? r.qty : 0), 0);
         record(
           label +
@@ -161,6 +182,7 @@ export function shopPanel(root, p, { record, save, esc, notify }) {
       }
     } catch (e) {
       computed = [];
+      audit.update([]);
       el('kpis').textContent = e.message;
       el('purchase').disabled = true;
       el('shopHint').textContent = '请检查参数';
@@ -174,7 +196,7 @@ export function shopPanel(root, p, { record, save, esc, notify }) {
     body.innerHTML = rows
       .map(
         ([sku, ...a]) =>
-          `<tr><td>${esc(sku)}</td>${a.map((v, i) => `<td><input type="number" aria-label="${esc(sku)} ${header[i + 1]}" value="${v}" min="0"></td>`).join('')}<td></td><td><input type="checkbox" aria-label="确认 ${esc(sku)}"></td></tr>`,
+          `<tr><td>${esc(sku)}</td>${a.map((v, i) => `<td data-label="${header[i + 1]}"><input type="number" aria-label="${esc(sku)} ${header[i + 1]}" value="${v}" min="0"></td>`).join('')}<td data-label="建议补货"></td><td data-label="确认"><input type="checkbox" aria-label="确认 ${esc(sku)}"></td></tr>`,
       )
       .join('');
     recalc();
@@ -211,11 +233,12 @@ export function shopPanel(root, p, { record, save, esc, notify }) {
     save('purchase-draft.csv', [
       [...header, '目标天数', '建议补货'],
       ...computed
-        .filter((r, i) => checks()[i].checked)
+        .filter((r, i) => body.rows[i].querySelector('input[type=checkbox]').checked)
         .map((r) => [r.sku, r.sold, r.stock, r.incoming, el('days').value, r.qty]),
     ]);
   load(sampleStock);
   return {
+    auditNote: () => audit.note(),
     spec: () => (computed.length ? { ...p, days: el('days').valueAsNumber } : null),
     aiContext: () => el('kpis').innerText + '，目标覆盖 ' + el('days').value + ' 天，不提供商品明细。',
   };

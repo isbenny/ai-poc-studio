@@ -13,13 +13,21 @@ Local-first AI pilot studio for enterprise demos. Run an interactive workflow, r
 | [电商工作台](https://isbenny.github.io/ai-poc-studio/?demo=shop) | 库存预警、大促、短周期补货。试改销量和在途量，再单独确认 | 核对过的采购草稿 CSV |
 | [流程搭建](https://isbenny.github.io/ai-poc-studio/?demo=flow) | 维修、采购、项目交付。使用 → 自定义 2–8 个环节，模拟推进和退回 | 演练流水 CSV |
 
+## 用一分钟演示补货核对
+
+打开[电商补货验证](https://isbenny.github.io/ai-poc-studio/?demo=shop)，点击「回放实测案例」。4 个虚构商品在 14 天口径下共需补货 328 件。点击「演练两项错配」，总量仍是 328 件，但两个商品分别多补、少补 94 件。回放和演练均在浏览器完成，不需要登录或消耗积分。
+
+- **售前配置**　左侧切换业务，右上角设置需求，右侧交付专家配置、Skill 和连接器说明。
+- **客户演示**　隐藏导航和搭建工具，放大补货表格。修改库存与目标天数，观察缺口变化。按 Esc 退出。
+- **本批复核**　用「核对本批结果」检查手动导入的 JSON。发现差异时暂停导出采购草稿，先复核明细。历史回放不会更改当前批次的验收记录。
+
 ## 带去见客户
 
-1. 输入“从最近七天销量计算，备货 14 天”或选一个模板。网页按关键词和参数匹配工作台。没有匹配时用流程搭建，可写“受理 → 上门 → 客户签收”。开放式定制交给 WorkBuddy 继续搭建。
+1. 点击「配置需求」，输入“从最近七天销量计算，备货 14 天”或选一个模板。网页按关键词和参数匹配工作台。没有匹配时用流程搭建，可写“受理 → 上门 → 客户签收”。开放式定制交给 WorkBuddy 继续搭建。
 2. 用虚构样例或获授权的脱敏副本现场操作。比如销量 70、库存 25、在途 5 的商品，目标从 7 天调到 14 天，补货建议从 40 件变为 110 件。参数一改，旧确认自动撤销。
 3. 在本机版调用 Ollama 生成执行建议或渠道草稿，记录模型和耗时。浏览器裁切、库存计算、封面绘制无需模型。客户端未接入时，演示不能当成实际系统集成。
-4. 点击「去 WorkBuddy 搭建」预览指令，或下载场景包复用已搭好的项目。按[交付清单](WORKBUDDY.md)配置专家、单独上传 Skill、按需启用本机连接器。没有自动发送或远程安装。
-5. 在现场验收里记录判定，按客户真实业务量修改成本，打开客户报告打印。汇总不附客户原片、稿件或 SKU 明细。每条记录的业务单位需在会谈中约定。
+4. 点击「打开搭建指令」预览指令，或下载场景包复用已搭好的项目。按[交付清单](WORKBUDDY.md)配置专家、单独上传 Skill、按需启用本机连接器。没有自动发送或远程安装。
+5. 在现场验收里记录判定，按客户真实业务量修改成本，打开客户报告打印。成本默认显示「待确认」，核实参数后可勾选「附上成本测算」。汇总不附客户原片、稿件或 SKU 明细。每条记录的业务单位需在会谈中约定。
 
 ## 适用边界
 
@@ -29,17 +37,7 @@ Local-first AI pilot studio for enterprise demos. Run an interactive workflow, r
 
 [字段评测](https://isbenny.github.io/ai-poc-studio/#lab) 保留了第一版的原文核对能力。客户说“R760 服务器需要 2 台，最好在 3 周内到货”。模型有一次只返回了“2”。如果报价系统要求单位，这一条就得返工。
 
-# PoC Studio · AI 场景验证台
-
-**把客户带来的三条询价跑一遍，再决定值不值得买算力。**
-
-[在线试用](https://isbenny.github.io/ai-poc-studio/) · [下载本机版](https://github.com/isbenny/ai-poc-studio/releases/latest/download/poc-studio.zip) · [现场手册与架构](DESIGN.md) · [提交脱敏反例](https://github.com/isbenny/ai-poc-studio/issues/new)
-
-A local-first AI pilot workbench for presales teams. Compare rule-based extraction with Ollama or a manually imported WorkBuddy run, check source evidence, and model the cost of ownership. No build step or analytics. MIT.
-
-> 客户说“R760 服务器需要 2 台，最好在 3 周内到货”。模型有一次只返回了“2”。如果报价系统要求单位，这一条就得返工。点击结果编号查看原文，标为「需返工」，再看这笔额外人工如何改变采购判断。
-
-## 十分钟验证一次业务需求
+### 如何操作
 
 1. 选一个场景。先用三条虚构示例，再换成获授权的脱敏样本。每行一笔，或导入带「原文」列的 UTF-8 CSV。支持 TXT、Markdown，每批最多 30 条、每条 1200 字符、文件 256 KB。
 2. 选择引擎。网页默认在浏览器中运行**规则基线**。本机版可选已安装的 Ollama 模型。WorkBuddy 模式打开任务后手动粘贴脱敏资料，再把 JSON 数组粘回本站。跳转只带场景指令。
@@ -64,7 +62,7 @@ cd ai-poc-studio
 node server.mjs
 ~~~
 
-也可解压发布包，在解压目录运行同一命令，或使用 Windows 的 start.bat、macOS 的 start.command。访问 [http://127.0.0.1:17862](http://127.0.0.1:17862)，从「规则基线」下拉框选模型。结束时按 Ctrl+C。若模型未出现，检查本机 11434 端口和 ollama list，点击「检查模型」。未启动 Ollama 也能运行规则和测算。
+也可解压发布包，在解压目录运行同一命令，或使用 Windows 的 start.bat、macOS 的 start.command。访问 [http://127.0.0.1:17862](http://127.0.0.1:17862)，在「配置需求」或「字段评测」里选模型。结束时按 Ctrl+C。若模型未出现，检查本机 11434 端口和 ollama list，点击「检查模型」。未启动 Ollama 也能运行规则和测算。
 
 ## 实测与复现
 
@@ -78,7 +76,7 @@ node server.mjs
 | 交付 | 9/9 | 样本覆盖有限，仍需测试多运单和撤销 |
 
 ~~~sh
-node --test test.mjs studio.test.mjs
+node --test test.mjs studio.test.mjs trial.test.mjs
 # 本机服务运行时另开终端，使用这组公开样本
 node verify-local.mjs qwen3:4b
 ~~~

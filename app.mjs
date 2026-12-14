@@ -12,6 +12,7 @@ import {
 } from './core.mjs';
 const $ = (id) => document.getElementById(id);
 const icons = {
+  display: 'M3 4H21V17H3Z M12 17V21 M8 21H16',
   layers: 'M2 7 12 2 22 7 12 12Z M2 12 12 17 22 12 M2 17 12 22 22 17',
   calc: 'M5 2H19Q21 2 21 4V20Q21 22 19 22H5Q3 22 3 20V4Q3 2 5 2Z M3 9H21 M7 13H11 M9 11V15 M14 13H18 M7 18H11 M14 17H18 M14 19H18',
   doc: 'M5 2H15L20 7V22H5Z M14 2V8H20 M8 12H16 M8 16H14',
@@ -408,7 +409,7 @@ function graph(c) {
     money(a) +
     '到' +
     money(b) +
-    '"><defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#f67e36" stop-opacity=".34"/><stop offset="1" stop-color="#f67e36" stop-opacity=".02"/></linearGradient></defs>' +
+    '"><defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#3375ff" stop-opacity=".34"/><stop offset="1" stop-color="#3375ff" stop-opacity=".02"/></linearGradient></defs>' +
     ticks
       .map((m, i) => {
         const x = 78 + 78 * i,
@@ -418,7 +419,7 @@ function graph(c) {
           x +
           ' 12V128 M78 ' +
           yy +
-          'H390" stroke="#dcd7d2" stroke-dasharray="3 3"/><text x="' +
+          'H390" stroke="#dce3ef" stroke-dasharray="3 3"/><text x="' +
           x +
           '" y="151" text-anchor="middle">' +
           m +
@@ -432,7 +433,7 @@ function graph(c) {
       .join('') +
     '<path d="M78 ' +
     y(0) +
-    'H390" stroke="#aba49d"/><path d="M78 128V' +
+    'H390" stroke="#9ea9be"/><path d="M78 128V' +
     y(a) +
     'L390 ' +
     y(b) +
@@ -440,9 +441,9 @@ function graph(c) {
     y(a) +
     'L390 ' +
     y(b) +
-    '" stroke="#c94d17" stroke-width="2.25"/><circle cx="390" cy="' +
+    '" stroke="#0052d9" stroke-width="2.25"/><circle cx="390" cy="' +
     y(b) +
-    '" r="6" fill="#c94d17" stroke="white" stroke-width="2"/></svg>'
+    '" r="6" fill="#0052d9" stroke="white" stroke-width="2"/></svg>'
   );
 }
 const keys = Object.keys(assumptions);
@@ -549,25 +550,31 @@ const studio = mount({
   },
 });
 function report() {
+  const showCosts = $('withCosts').checked;
+  const pending =
+    '<h3>成本与回报</h3><p>待确认。请核实业务量、人工成本、硬件报价、用电和维护费用后再附上测算。</p>';
+
   if ($('reportMode').value === 'studio') {
     $('stamp').textContent =
       new Date().toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' }) + ' · 工作台现场验收';
-    $('print').disabled = !finance;
+    $('print').disabled = showCosts && !finance;
     $('paper').innerHTML =
       studio.report() +
-      (finance
-        ? '<h3>独立测算 · ' +
-          esc($('device').value) +
-          ' · ' +
-          costSource +
-          '</h3><p>请将每条换算为一条视频、一篇稿件或一项 SKU。以下按月度人工、能耗与维护假设估算，未从演示自动推算。' +
-          (derived ? '当前使用字段评测的回退率，请先核对是否适用。' : '') +
-          '</p><div class="fields">' +
-          breakdown(finance) +
-          '</div><div class="fields">' +
-          keys.map((k) => pair(assumptions[k][0], fmt(values()[k], 2))).join('') +
-          '</div><p>按每月 720 小时、全量复核、回退另计人工计算，未计税费和融资成本。演示通过不代表生产验收。</p>'
-        : esc(costError));
+      (!showCosts
+        ? pending
+        : finance
+          ? '<h3>独立测算 · ' +
+            esc($('device').value) +
+            ' · ' +
+            costSource +
+            '</h3><p>请将每条换算为一条视频、一篇稿件或一项 SKU。以下按月度人工、能耗与维护假设估算，未从演示自动推算。' +
+            (derived ? '当前使用字段评测的回退率，请先核对是否适用。' : '') +
+            '</p><div class="fields">' +
+            breakdown(finance) +
+            '</div><div class="fields">' +
+            keys.map((k) => pair(assumptions[k][0], fmt(values()[k], 2))).join('') +
+            '</div><p>按每月 720 小时、全量复核、回退另计人工计算，未计税费和融资成本。演示通过不代表生产验收。</p>'
+          : esc(costError));
     return;
   }
   const n = results.length,
@@ -594,7 +601,7 @@ function report() {
         : ok < n
           ? '请先复盘未通过项，调整提取规则后用新样本复测。'
           : '本批全部通过。下一步用独立样本盲测，记录人工耗时与失败成本。';
-  $('print').disabled = !c || !n;
+  $('print').disabled = (showCosts && !c) || !n;
   $('paper').innerHTML =
     '<h3>验证结论</h3><p>' +
     note +
@@ -616,29 +623,45 @@ function report() {
     ' 个，含原文依据不足 ' +
     evidence +
     ' 个。缺项可能来自原文，请结合业务判定。</p>' +
-    (!c
-      ? '<p>' + esc(costError) + '</p>'
-      : '<h3>经济性 · ' +
-        $('device').value +
-        ' · ' +
-        costSource +
-        '</h3><p>' +
-        (c.net <= 0
-          ? '现有假设下无法靠节省人工回本。建议先核实业务量和实际可兑现工时。'
-          : c.total < 0
-            ? '两年内无法覆盖前期投入。建议比较已有设备或更低报价。'
-            : '按当前假设，两年内可覆盖前期投入。采购前需核实报价、实测功率与人工节省。') +
-        '</p><div class="fields">' +
-        breakdown(c) +
-        '</div><h3>测算依据</h3><div class="fields">' +
-        keys.map((k) => pair(assumptions[k][0], fmt(values()[k], 2))).join('') +
-        '</div><p>' +
-        (derived ? '回退率取自本批非通过比例。' : '回退率为独立假设，未套用本批结果。') +
-        ' 每月按 720 小时计算，工作以外按待机计。全量复核，回退另加完整人工。节省工时按兑现比例计价，增加工时全额计价。净收益扣除维护、用电与订阅。静态试算，未计税费、融资与残值。</p>') +
+    (!showCosts
+      ? pending
+      : !c
+        ? '<p>' + esc(costError) + '</p>'
+        : '<h3>经济性 · ' +
+          $('device').value +
+          ' · ' +
+          costSource +
+          '</h3><p>' +
+          (c.net <= 0
+            ? '现有假设下无法靠节省人工回本。建议先核实业务量和实际可兑现工时。'
+            : c.total < 0
+              ? '两年内无法覆盖前期投入。建议比较已有设备或更低报价。'
+              : '按当前假设，两年内可覆盖前期投入。采购前需核实报价、实测功率与人工节省。') +
+          '</p><div class="fields">' +
+          breakdown(c) +
+          '</div><h3>测算依据</h3><div class="fields">' +
+          keys.map((k) => pair(assumptions[k][0], fmt(values()[k], 2))).join('') +
+          '</div><p>' +
+          (derived ? '回退率取自本批非通过比例。' : '回退率为独立假设，未套用本批结果。') +
+          ' 每月按 720 小时计算，工作以外按待机计。全量复核，回退另加完整人工。节省工时按兑现比例计价，增加工时全额计价。净收益扣除维护、用电与订阅。静态试算，未计税费、融资与残值。</p>') +
     '<small>PoC Studio · 小样本不能代表生产准确率或实际回款。本报告不包含业务原文和提取值。</small>';
 }
+const mode = $('present');
+mode.onclick = () => {
+  const on = document.body.classList.toggle('present');
+  mode.setAttribute('aria-pressed', String(on));
+  mode.querySelector('span').textContent = on ? '退出演示' : '客户演示';
+};
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('modal').open && document.body.classList.contains('present'))
+    mode.click();
+});
 function route() {
   const current = ['studio', 'lab', 'cost', 'report'].find((k) => '#' + k === location.hash) || 'studio';
+  document.body.dataset.view = current;
+  $('crumb').textContent = { studio: '场景验证', lab: '字段评测', cost: '成本测算', report: '客户报告' }[
+    current
+  ];
   if (current !== 'studio') studio.pause();
   if (['studio', 'lab'].includes(current)) $('reportMode').value = current;
   $('useRate').hidden = $('rateHint').hidden = $('reportMode').value !== 'lab';
@@ -647,10 +670,17 @@ function route() {
   $('rateHint').textContent =
     '返工和不可用均按回退处理。需全部复核后手动采用。换批或修改复核会将关联比例重置为 10%。';
   calculate();
-  if (current === 'report') report();
+  if (current === 'report') {
+    $('withCosts').checked = false;
+    report();
+  }
   window.scrollTo(0, 0);
 }
-$('reportMode').onchange = report;
+$('withCosts').onchange = report;
+$('reportMode').onchange = () => {
+  $('withCosts').checked = false;
+  report();
+};
 $('print').onclick = () => window.print();
 $('reset').onclick = () => {
   if (!confirm('清空样本、复核与成本参数，恢复演示？')) return;

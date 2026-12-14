@@ -13,6 +13,26 @@ export function mount({ esc, notify, dialog, save, local, refresh }) {
     modelRun = '',
     revision = 0;
   const body = $('panel');
+  const stageNames = {
+    shop: '电商补货验证',
+    media: '自媒体内容排期',
+    flow: '业务流程演练',
+    video: '视频剪辑验证',
+  };
+  $('env').textContent = local ? '本机运行' : '网页演示';
+  function configure(open) {
+    $('builder').hidden = !open;
+    $('configure').setAttribute('aria-expanded', String(open));
+    $('configure').lastChild.textContent = open ? '收起配置' : '配置需求';
+  }
+  $('configure').onclick = () => configure($('builder').hidden);
+  const paths = {
+    shop: 'M3 9 5 3H19L21 9Q21 13 16 11Q12 14 8 11Q3 13 3 9 M5 12V21H19V12 M10 21V15H15V21',
+    media: 'M4 4H17V20H4Z M17 8H21V19L19 20H17 M7 8H14 M7 12H14 M7 16H11',
+    video: 'M3 5H16V19H3Z M16 10 22 6V18L16 14',
+    flow: 'M8 3H16V8H8Z M12 8V12H5V16 M12 12H19V16 M2 16H8V21H2Z M16 16H22V21H16Z',
+  };
+
   const model = $('models');
   recipes.forEach(([type, name], i) =>
     $('examples').add(new Option(types[type].name + ' · ' + name, i)),
@@ -61,13 +81,18 @@ export function mount({ esc, notify, dialog, save, local, refresh }) {
     $('proposal').value = '';
     $('infer').disabled = false;
     const t = types[p.type];
-    $('panelName').textContent = t.name;
+    $('pageName').textContent = stageNames[p.type];
+    $('panelName').textContent = p.type === 'shop' ? '补货明细' : t.name;
+    $('auditBox').replaceChildren();
+    $('auditBox').hidden = true;
+    $('demoKind').textContent = p.type === 'shop' ? '示例数据' : '交互演示';
+    $('verdict').options[1].disabled = false;
     $('workflow').textContent = t.source;
     $('criteria').textContent = t.check;
-    $('shortcuts').innerHTML = Object.entries(types)
+    $('shortcuts').innerHTML = Object.entries(paths)
       .map(
-        ([k, o]) =>
-          `<button class="${k === p.type ? 'picked' : ''}" data-pick="${k}">${o.name}</button>`,
+        ([k, path]) =>
+          `<button class="${k === p.type ? 'picked' : ''}" data-pick="${k}"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>${{ shop: '电商补货', video: '视频剪辑', media: '自媒体运营', flow: '业务流程' }[k]}</button>`,
       )
       .join('');
     $('parts').innerHTML =
@@ -92,6 +117,7 @@ export function mount({ esc, notify, dialog, save, local, refresh }) {
     $('preview').classList.add('fresh');
     panel = { flow: flowPanel, video: videoPanel, media: mediaPanel, shop: shopPanel }[p.type](body, p, {
       save,
+      dialog,
       notify,
       esc,
       record: (s) => {
@@ -136,11 +162,13 @@ export function mount({ esc, notify, dialog, save, local, refresh }) {
     };
   }
   function reset() {
-    build(0);
+    build(7);
+    configure(false);
   }
   reset();
   const preset = new URLSearchParams(location.search).get('demo');
-  if (preset && Object.hasOwn(types, preset)) build(recipes.findIndex((r) => r[0] === preset));
+  if (preset && Object.hasOwn(types, preset))
+    build(preset === 'shop' ? 7 : recipes.findIndex((r) => r[0] === preset));
   const rev = revision;
   fetch('./project.json')
     .then((r) => r.json())
@@ -160,8 +188,11 @@ export function mount({ esc, notify, dialog, save, local, refresh }) {
     .catch(() => {});
   $('examples').onchange = (e) => build(+e.target.value);
   $('shortcuts').onclick = (e) => {
-    if (e.target.dataset.pick && e.target.dataset.pick !== p.type)
-      build(recipes.findIndex((r) => r[0] === e.target.dataset.pick));
+    const k = e.target.closest('button')?.dataset.pick;
+    if (!k) return;
+    if (k !== p.type) build(k === 'shop' ? 7 : recipes.findIndex((r) => r[0] === k));
+    location.hash = 'studio';
+    window.scrollTo(0, 0);
   };
   $('brief').oninput = () => {
     revision++;
@@ -171,6 +202,7 @@ export function mount({ esc, notify, dialog, save, local, refresh }) {
     try {
       build(p.index, $('brief').value);
       notify('已生成 · ' + types[p.type].name);
+      configure(false);
       if (innerWidth < 900) $('preview').scrollIntoView();
     } catch (e) {
       notify(e.message);
@@ -300,7 +332,7 @@ export function mount({ esc, notify, dialog, save, local, refresh }) {
     pause: () => panel?.pause?.(),
     report() {
       const t = types[p.type];
-      return `<h3>${t.name} · ${recipes[p.index][1]}</h3><p>${t.source}</p><p>现场判定　<b>${esc($('verdict').value)}</b>　${esc(log || '尚未完成操作')}</p><p>验收依据　${t.check}</p><p>本机 AI　${esc(modelRun || '本场景暂无模型运行记录')}。剪辑、排期、补货计算与大模型推理分开记录。</p><p>WorkBuddy 配置　${t.role} / ${t.skill} / ${t.tool}。本页不能验证客户端是否执行成功，请另核专家、技能和连接器回执。</p>`;
+      return `<h3>${t.name} · ${recipes[p.index][1]}</h3><p>${t.source}</p><p>现场判定　<b>${esc($('verdict').value)}</b>　${esc(log || '尚未完成操作')}</p><p>验收依据　${t.check}</p>${panel?.auditNote ? '<p>批次核对　' + esc(panel.auditNote()) + '</p>' : ''}<p>本机 AI　${esc(modelRun || '本场景暂无模型运行记录')}。剪辑、排期、补货计算与大模型推理分开记录。</p><p>WorkBuddy 配置　${t.role} / ${t.skill} / ${t.tool}。本页不能验证客户端是否执行成功，请另核专家、技能和连接器回执。</p>`;
     },
   };
 }

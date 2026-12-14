@@ -12,108 +12,127 @@
     <link rel="icon" href="mark.svg" />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="studio.css" />
+    <link rel="stylesheet" href="enterprise.css" />
     <script type="module" src="app.mjs"></script>
   </head>
   <body>
     <header>
-      <div class="wrap top">
-        <a class="brand" href="#studio"><img src="mark.svg" width="29" alt="" />PoC Studio</a>
-        <nav>
-          <a href="#studio" data-i="layers">搭建 Demo</a><a href="#lab" data-i="result">字段评测</a
-          ><a href="#cost" data-i="calc">成本测算</a><a href="#report" data-i="doc">客户报告</a>
-        </nav>
-        <div class="tools">
-          <button class="plain" id="privacy"><i></i>数据说明</button
-          ><a
-            aria-label="GitHub 源码"
-            href="https://github.com/isbenny/ai-poc-studio"
-            target="_blank"
-            rel="noopener"
-            data-i="git"
-          ></a>
-        </div>
+      <a class="brand" href="#studio"><img src="mark.svg" width="32" alt="" />PoC Studio</a>
+      <small>业务场景</small>
+      <div id="shortcuts"></div>
+      <small>验证工具</small>
+      <nav>
+        <a href="#lab" data-i="result">字段评测</a><a href="#cost" data-i="calc">成本测算</a
+        ><a href="#report" data-i="doc">客户报告</a>
+      </nav>
+      <div class="rail-end">
+        <a href="https://github.com/isbenny/ai-poc-studio" target="_blank" rel="noopener" data-i="git"
+          >GitHub 源码 ↗</a
+        ><a
+          href="https://github.com/isbenny/ai-poc-studio/releases/latest/download/poc-studio.zip"
+          data-i="down"
+          id="edition"
+          >下载本机版</a
+        >
       </div>
     </header>
+    <div class="bar">
+      <div><b>企业验证中心</b><span id="crumb"></span></div>
+      <div class="tools">
+        <button id="privacy" class="plain"><i></i><span id="env">网页演示</span></button
+        ><button id="present" data-i="display" aria-pressed="false"><span>客户演示</span></button>
+      </div>
+    </div>
     <main class="wrap">
       <section id="studio">
         <div class="heading">
           <div>
-            <h1>客户想搭什么工作台？</h1>
-            <p>先用样例跑通业务，再把专家、技能和连接器带到 WorkBuddy。</p>
-          </div>
-          <a
-            class="button"
-            href="https://github.com/isbenny/ai-poc-studio/releases/latest/download/poc-studio.zip"
-            data-i="down"
-            id="edition"
-            >下载本机版</a
-          >
-        </div>
-        <div class="studio-grid">
-          <article class="builder">
-            <div class="row">
-              <h2 data-i="edit">客户需求</h2>
-              <select id="examples" aria-label="场景模板"></select>
-            </div>
-            <textarea
-              id="brief"
-              maxlength="480"
-              aria-label="客户需求"
-              placeholder="例如，把周末露营活动做成三个渠道的推广计划"
-            ></textarea>
-            <div id="shortcuts"></div>
-            <div class="command">
-              <small id="match"></small><button id="build" class="primary">生成工作台 →</button>
-            </div>
-            <hr />
-            <div class="row">
-              <h2 data-i="chip">本机 AI</h2>
-              <select id="models" aria-label="本机模型"></select>
-            </div>
-            <p id="aiInfo"></p>
-            <button id="infer">生成执行方案</button>
-            <div id="suggestion" hidden>
-              <textarea id="proposal" aria-label="方案草稿"></textarea
-              ><button id="applyPost">填入当前稿件</button
-              ><button id="appendPlan">附在搭建指令中</button>
-            </div>
-          </article>
-          <article id="preview">
-            <div class="row">
-              <h2 id="panelName"></h2>
-              <small id="demoKind">交互演示</small>
-            </div>
+            <h1 id="pageName"></h1>
             <p id="workflow"></p>
-            <div id="panel"></div>
-          </article>
+          </div>
+          <div class="row">
+            <select id="examples" aria-label="场景模板"></select
+            ><button
+              class="primary"
+              id="configure"
+              aria-controls="builder"
+              aria-expanded="false"
+              data-i="edit"
+            >
+              配置需求
+            </button>
+          </div>
         </div>
-        <article class="handoff">
-          <div class="row">
-            <h2 data-i="layers">交付到 WorkBuddy</h2>
-            <button id="kit" data-i="down">下载场景包</button>
-          </div>
-          <div id="parts"></div>
-          <div class="command">
-            <small id="packageNote">任务链接默认不带需求原文和素材。</small
-            ><button id="openTask" class="primary">去 WorkBuddy 搭建 ↗</button>
+        <article class="builder" id="builder" hidden>
+          <div class="setup">
+            <div>
+              <h2>客户需求</h2>
+              <textarea
+                id="brief"
+                maxlength="480"
+                aria-label="客户需求"
+                placeholder="例如，把周末露营活动做成三个渠道的推广计划"
+              ></textarea>
+              <div class="command">
+                <small id="match"></small><button id="build" class="primary">生成工作台 →</button>
+              </div>
+            </div>
+            <div>
+              <div class="row">
+                <h2 data-i="chip">本机 AI</h2>
+                <select id="models" aria-label="本机模型"></select>
+              </div>
+              <p id="aiInfo"></p>
+              <button id="infer">生成执行方案</button>
+              <div id="suggestion" hidden>
+                <textarea id="proposal" aria-label="方案草稿"></textarea
+                ><button id="applyPost">填入当前稿件</button
+                ><button id="appendPlan">附在搭建指令中</button>
+              </div>
+            </div>
           </div>
         </article>
-        <article id="outcome">
-          <div class="row">
-            <h2 data-i="result">现场验收</h2>
-            <select id="verdict" aria-label="现场验收结果">
-              <option>待验收</option>
-              <option>通过</option>
-              <option>需调整</option>
-              <option>不可用</option>
-            </select>
+        <div class="studio-grid">
+          <div class="business">
+            <article id="preview">
+              <div class="row">
+                <h2 id="panelName"></h2>
+                <small id="demoKind">交互演示</small>
+              </div>
+              <div id="panel"></div>
+            </article>
+            <article id="outcome">
+              <div class="row">
+                <h2 data-i="result">现场验收</h2>
+                <select id="verdict" aria-label="现场验收结果">
+                  <option>待验收</option>
+                  <option>通过</option>
+                  <option>需调整</option>
+                  <option>不可用</option>
+                </select>
+              </div>
+              <p id="criteria"></p>
+              <div class="command">
+                <small id="receipt"></small><a href="#cost">测算投入 →</a
+                ><a class="button" href="#report">查看报告</a>
+              </div>
+            </article>
           </div>
-          <p id="criteria"></p>
-          <div class="command">
-            <small id="receipt"></small><a href="#cost">测算投入 →</a
-            ><a class="button" href="#report">查看报告</a>
-          </div>
-        </article>
+          <aside>
+            <article id="auditBox" hidden></article>
+            <article class="handoff">
+              <div class="row">
+                <h2 data-i="layers">WorkBuddy 交付</h2>
+                <button id="kit" data-i="down">场景包</button>
+              </div>
+              <div id="parts"></div>
+              <div class="command">
+                <small id="packageNote">任务链接默认不带需求原文和素材。</small
+                ><button id="openTask" class="primary">打开搭建指令 ↗</button>
+              </div>
+            </article>
+          </aside>
+        </div>
       </section>
       <section id="lab">
         <div class="heading">
@@ -228,10 +247,15 @@
           </div>
           <button class="primary" id="print" data-i="down">打印 / 存为 PDF</button>
         </div>
-        <select id="reportMode" aria-label="报告类型">
-          <option value="studio">工作台验收</option>
-          <option value="lab">字段评测</option>
-        </select>
+        <div class="row report-options">
+          <select id="reportMode" aria-label="报告类型">
+            <option value="studio">工作台验收</option>
+            <option value="lab">字段评测</option>
+          </select>
+          <label
+            ><input type="checkbox" id="withCosts" autocomplete="off" /> 附上成本测算（仅供估算）</label
+          >
+        </div>
         <article id="paper"></article>
       </section>
       <footer>
