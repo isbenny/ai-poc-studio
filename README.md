@@ -1,3 +1,34 @@
+# PoC Studio · 企业 AI 工作台搭建与验证
+
+**现场接需求，跑一遍业务，带走能继续用的工作台。** 从一段原片、一场活动或一批 SKU 开始，做出客户能检查的产物。
+
+[打开搭建台](https://isbenny.github.io/ai-poc-studio/) · [下载本机版](https://github.com/isbenny/ai-poc-studio/releases/latest/download/poc-studio.zip) · [接入 WorkBuddy](WORKBUDDY.md) · [架构与成本](DESIGN.md)
+
+Local-first AI pilot studio for enterprise demos. Run an interactive workflow, review outputs, and take home an offline workspace, a WorkBuddy skill and a read-only MCP server. No package install or analytics. MIT.
+
+| 点击体验 | 可操作的流程 | 带走的结果 |
+| --- | --- | --- |
+| [视频剪辑](https://isbenny.github.io/ai-poc-studio/?demo=video) | 品牌片、带货切片、课程精剪。换素材，选入出点，对比原片与横竖裁切 | 浏览器导出 MP4 或 WebM，剪辑单可交给 FFmpeg |
+| [自媒体工作台](https://isbenny.github.io/ai-poc-studio/?demo=media) | 活动矩阵、新品种草、案例复盘。分渠道改稿、生成封面和审稿 | PNG 封面与已确认排期 CSV |
+| [电商工作台](https://isbenny.github.io/ai-poc-studio/?demo=shop) | 库存预警、大促、短周期补货。试改销量和在途量，再单独确认 | 核对过的采购草稿 CSV |
+| [流程搭建](https://isbenny.github.io/ai-poc-studio/?demo=flow) | 维修、采购、项目交付。使用 → 自定义 2–8 个环节，模拟推进和退回 | 演练流水 CSV |
+
+## 带去见客户
+
+1. 输入“从最近七天销量计算，备货 14 天”或选一个模板。网页按关键词和参数匹配工作台。没有匹配时用流程搭建，可写“受理 → 上门 → 客户签收”。开放式定制交给 WorkBuddy 继续搭建。
+2. 用虚构样例或获授权的脱敏副本现场操作。比如销量 70、库存 25、在途 5 的商品，目标从 7 天调到 14 天，补货建议从 40 件变为 110 件。参数一改，旧确认自动撤销。
+3. 在本机版调用 Ollama 生成执行建议或渠道草稿，记录模型和耗时。浏览器裁切、库存计算、封面绘制无需模型。客户端未接入时，演示不能当成实际系统集成。
+4. 点击「去 WorkBuddy 搭建」预览指令，或下载场景包复用已搭好的项目。按[交付清单](WORKBUDDY.md)配置专家、单独上传 Skill、按需启用本机连接器。没有自动发送或远程安装。
+5. 在现场验收里记录判定，按客户真实业务量修改成本，打开客户报告打印。汇总不附客户原片、稿件或 SKU 明细。每条记录的业务单位需在会谈中约定。
+
+## 适用边界
+
+用于单机售前试点，暂不包含多人权限、正式审批、平台发稿、ERP 下单和真实账号授权。视频是单段居中裁切，浏览器按实时速度录制，精确交付建议复查 FFmpeg 结果。客户素材不会随场景包分发，需求原文和流程参数会写入包中，请先脱敏。清空会话不删除已下载文件。
+
+## 继续使用字段评测
+
+[字段评测](https://isbenny.github.io/ai-poc-studio/#lab) 保留了第一版的原文核对能力。客户说“R760 服务器需要 2 台，最好在 3 周内到货”。模型有一次只返回了“2”。如果报价系统要求单位，这一条就得返工。
+
 # PoC Studio · AI 场景验证台
 
 **把客户带来的三条询价跑一遍，再决定值不值得买算力。**
@@ -47,7 +78,7 @@ node server.mjs
 | 交付 | 9/9 | 样本覆盖有限，仍需测试多运单和撤销 |
 
 ~~~sh
-node --test test.mjs
+node --test test.mjs studio.test.mjs
 # 本机服务运行时另开终端，使用这组公开样本
 node verify-local.mjs qwen3:4b
 ~~~

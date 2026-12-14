@@ -1,0 +1,306 @@
+import { types, recipes, interpret, check_flow, expert, task } from './scenarios.mjs';
+import { projectKit, skillZip, download } from './kit.mjs';
+import { videoPanel } from './video.mjs';
+import { shopPanel, mediaPanel, flowPanel } from './panels.mjs';
+const $ = (k) => document.getElementById(k);
+export function mount({ esc, notify, dialog, save, local, refresh }) {
+  let draftOrigin = '',
+    p,
+    panel,
+    log = '',
+    version = 0,
+    attached = '',
+    modelRun = '',
+    revision = 0;
+  const body = $('panel');
+  const model = $('models');
+  recipes.forEach(([type, name], i) =>
+    $('examples').add(new Option(types[type].name + ' · ' + name, i)),
+  );
+  function record(value) {
+    log = value;
+    $('receipt').textContent = value || '待操作 · 完成一次业务流程后再验收';
+    $('verdict').disabled = !value;
+    $('verdict').selectedIndex = 0;
+  }
+  function fresh() {
+    if ($('brief').value.trim() !== p.brief) {
+      notify('需求已变化，请先生成工作台');
+      return false;
+    }
+    return true;
+  }
+  const spec = () => (panel?.spec ? panel.spec() : p);
+  function build(index, brief = recipes[index][2], config = {}) {
+    const next = interpret(brief, index);
+    if (next.type === 'flow' && config.steps) {
+      check_flow({ steps: config.steps, stage: 0, action: 'next', reason: '' });
+      next.steps = config.steps;
+    }
+    if (
+      next.type === 'video' &&
+      config.clip &&
+      ['16:9', '9:16', '1:1'].includes(config.clip.ratio) &&
+      typeof config.clip.mute === 'boolean' &&
+      Number.isFinite(config.clip.start) &&
+      Number.isFinite(config.clip.end)
+    )
+      Object.assign(next, { clip: config.clip, ratio: config.clip.ratio, mute: config.clip.mute });
+    if (next.type === 'shop' && Number.isInteger(config.days) && config.days >= 1 && config.days <= 90)
+      next.days = config.days;
+    version++;
+    revision++;
+    panel?.destroy?.();
+    attached = '';
+    modelRun = '';
+    p = next;
+    $('brief').value = p.brief;
+    $('examples').value = p.index;
+    $('match').textContent = p.uncertain ? '请核对流程与模板' : '当前 · ' + recipes[p.index][1];
+    $('suggestion').hidden = true;
+    $('proposal').value = '';
+    $('infer').disabled = false;
+    const t = types[p.type];
+    $('panelName').textContent = t.name;
+    $('workflow').textContent = t.source;
+    $('criteria').textContent = t.check;
+    $('shortcuts').innerHTML = Object.entries(types)
+      .map(
+        ([k, o]) =>
+          `<button class="${k === p.type ? 'picked' : ''}" data-pick="${k}">${o.name}</button>`,
+      )
+      .join('');
+    $('parts').innerHTML =
+      `<button id="role"><small>专家配置</small><b>${t.role} ↗</b></button><button id="skill"><small>Skill · 单独上传</small><b>${t.skill} ↓</b></button><button id="mcp"><small>MCP · 本地计算</small><b>${t.tool} ↗</b></button>`;
+    $('role').onclick = () =>
+      show('我的专家 → 创建专家', expert(p.type), '核对指令、模型和权限后在客户端创建。');
+    $('skill').onclick = () => download(t.skill + '.zip', skillZip(p.type));
+    $('mcp').onclick = () =>
+      show(
+        '本地 MCP 连接器',
+        'node connector.mjs --config',
+        '下载场景包并解压，在目录中运行下方命令。将输出配置加入支持 stdio 的客户端并确认授权。当前工具 ' +
+          t.tool +
+          ' 只处理显式参数，不读外部账号。' +
+          t.check,
+      );
+    record('');
+    const v = version;
+    body.replaceChildren();
+    $('preview').classList.remove('fresh');
+    void $('preview').offsetWidth;
+    $('preview').classList.add('fresh');
+    panel = { flow: flowPanel, video: videoPanel, media: mediaPanel, shop: shopPanel }[p.type](body, p, {
+      save,
+      notify,
+      esc,
+      record: (s) => {
+        if (v === version) record(s);
+      },
+    });
+    $('aiInfo').textContent = local
+      ? '仅向本机 Ollama 发送需求' +
+        (p.type === 'media'
+          ? '和当前选题'
+          : p.type === 'shop'
+            ? '和库存汇总'
+            : p.type === 'video'
+              ? '，不上传原片'
+              : '') +
+        '。'
+      : '网页可直接操作。下载本机版后，可用 Ollama 生成' +
+        { video: '剪辑方案', media: '渠道文案', shop: '经营建议', flow: '验收方案' }[p.type] +
+        '。';
+    $('infer').textContent = local
+      ? p.type === 'media'
+        ? '起草当前渠道文案'
+        : '生成执行方案'
+      : '查看本机接入';
+    $('applyPost').hidden = p.type !== 'media';
+    $('appendPlan').textContent = '附在搭建指令中';
+  }
+  function show(title, text, note) {
+    dialog(
+      title,
+      `<p>${esc(note)}</p><textarea readonly id="configText" aria-label="配置内容"></textarea><button class="primary" id="cp">复制内容</button>`,
+    );
+    $('configText').value = text;
+    $('cp').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText($('configText').value);
+        $('cp').textContent = '已复制';
+      } catch {
+        $('configText').select();
+        $('cp').textContent = '已选中，请手动复制';
+      }
+    };
+  }
+  function reset() {
+    build(0);
+  }
+  reset();
+  const preset = new URLSearchParams(location.search).get('demo');
+  if (preset && Object.hasOwn(types, preset)) build(recipes.findIndex((r) => r[0] === preset));
+  const rev = revision;
+  fetch('./project.json')
+    .then((r) => r.json())
+    .then((d) => {
+      if (
+        !preset &&
+        revision === rev &&
+        Number.isInteger(d.index) &&
+        recipes[d.index] &&
+        typeof d.brief === 'string' &&
+        d.brief.length <= 480
+      ) {
+        build(d.index, d.brief, d);
+        refresh();
+      }
+    })
+    .catch(() => {});
+  $('examples').onchange = (e) => build(+e.target.value);
+  $('shortcuts').onclick = (e) => {
+    if (e.target.dataset.pick && e.target.dataset.pick !== p.type)
+      build(recipes.findIndex((r) => r[0] === e.target.dataset.pick));
+  };
+  $('brief').oninput = () => {
+    revision++;
+    $('match').textContent = '修改后请重新生成';
+  };
+  $('build').onclick = () => {
+    try {
+      build(p.index, $('brief').value);
+      notify('已生成 · ' + types[p.type].name);
+      if (innerWidth < 900) $('preview').scrollIntoView();
+    } catch (e) {
+      notify(e.message);
+    }
+  };
+  $('openTask').onclick = () => {
+    if (!fresh()) return;
+    const s = spec();
+    if (!s) return notify('请检查当前参数');
+    show(
+      '在 WorkBuddy 中搭建',
+      task(s),
+      '先预览指令，再在客户端确认发送。桌面链接可能受版本或长度限制，预填不完整时复制全文。',
+    );
+    $('configText').insertAdjacentHTML(
+      'beforebegin',
+      '<label class="consent"><input type="checkbox" id="include">附上需求原文和已选择的 AI 建议（可能进入链接历史）</label>',
+    );
+    $('cp').insertAdjacentHTML(
+      'afterend',
+      ' <a id="launch" class="button primary">打开 WorkBuddy ↗</a>',
+    );
+    const update = () => {
+      const inc = $('include').checked;
+      const text =
+        task(s, inc) +
+        (inc && attached ? '\n以下为未核验的建议，仅供参考：' + JSON.stringify(attached) : '');
+      $('configText').value = text;
+      $('launch').href = 'workbuddy://task?action=start&prompt=' + encodeURIComponent(text);
+      $('cp').textContent = '复制指令';
+    };
+    $('include').onchange = update;
+    update();
+  };
+  $('kit').onclick = async () => {
+    if (!fresh()) return;
+    const s = spec();
+    if (!s) return notify('请检查当前参数');
+    if (
+      !confirm(
+        '场景包包含需求原文、当前参数与流程名称、公开样例、专家、Skill 和本机连接器源码。请确认已脱敏。不会打包客户视频、稿件和商品表。',
+      )
+    )
+      return;
+    $('kit').disabled = true;
+    try {
+      download('poc-' + s.type + '.zip', await projectKit(s));
+      notify('交付包已生成，请解压后阅读 HOWTO.md');
+    } catch (e) {
+      notify(e.message);
+    } finally {
+      $('kit').disabled = false;
+    }
+  };
+  model.hidden = !local;
+  const discover = async () => {
+    model.replaceChildren();
+    try {
+      const { models } = await (await fetch('/api/models')).json();
+      for (const m of models) model.add(new Option(m, m));
+      if (models.includes('qwen3:4b')) model.value = 'qwen3:4b';
+    } catch {}
+    if (!model.value) model.add(new Option('未发现模型', ''));
+  };
+  if (local) {
+    $('edition').textContent = '本机版 · 刷新模型';
+    $('edition').href = '#studio';
+    $('edition').onclick = (e) => {
+      e.preventDefault();
+      discover();
+    };
+    discover();
+  }
+  $('infer').onclick = async () => {
+    if (!local)
+      return show(
+        '接入本机算力',
+        'node server.mjs',
+        '下载并解压本机版。准备 Node.js 22+ 与本地 Ollama 模型，在解压目录中运行命令。访问 http://127.0.0.1:17862 后选择模型。浏览器剪辑、排期和库存计算无需模型。',
+      );
+    if (!fresh()) return;
+    if (!model.value) return notify('请启动 Ollama 并刷新模型');
+    const n = version,
+      who = model.value,
+      start = performance.now(),
+      context = panel.aiContext?.() || '';
+    $('infer').disabled = true;
+    $('aiInfo').textContent = '正在调用 ' + who + ' …';
+    try {
+      const r = await fetch('/api/brief', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scene: p.type, model: who, text: p.brief + '\n' + context }),
+      });
+      if (!r.ok) throw Error('请检查 Ollama 是否忙碌及模型是否支持结构化输出');
+      const { draft } = await r.json();
+      if (version !== n) return;
+      if (!fresh() || (panel.aiContext?.() || '') !== context) throw Error('需求或渠道变化，请重新生成');
+      draftOrigin = context;
+      modelRun = who + ' · ' + ((performance.now() - start) / 1000).toFixed(1) + ' 秒';
+      $('aiInfo').textContent = '本机实测 ' + modelRun + ' · 内容待核实';
+      $('suggestion').hidden = false;
+      $('proposal').value = draft;
+      attached = '';
+      $('appendPlan').textContent = '附在搭建指令中';
+    } catch (e) {
+      if (version === n) $('aiInfo').textContent = e.message;
+    } finally {
+      if (version === n) $('infer').disabled = false;
+    }
+  };
+  $('proposal').oninput = () => {
+    attached = '';
+    $('appendPlan').textContent = '附在搭建指令中';
+  };
+  $('appendPlan').onclick = () => {
+    attached = $('proposal').value.slice(0, 1200);
+    $('appendPlan').textContent = '已选用 · 跳转前勾选附上';
+  };
+  $('applyPost').onclick = () => {
+    if (panel.aiContext?.() !== draftOrigin) return notify('选题或渠道已变化，请重新起草');
+    panel.apply?.($('proposal').value);
+    notify('已填入草稿，请逐条审稿');
+  };
+  return {
+    reset,
+    pause: () => panel?.pause?.(),
+    report() {
+      const t = types[p.type];
+      return `<h3>${t.name} · ${recipes[p.index][1]}</h3><p>${t.source}</p><p>现场判定　<b>${esc($('verdict').value)}</b>　${esc(log || '尚未完成操作')}</p><p>验收依据　${t.check}</p><p>本机 AI　${esc(modelRun || '本场景暂无模型运行记录')}。剪辑、排期、补货计算与大模型推理分开记录。</p><p>WorkBuddy 配置　${t.role} / ${t.skill} / ${t.tool}。本页不能验证客户端是否执行成功，请另核专家、技能和连接器回执。</p>`;
+    },
+  };
+}

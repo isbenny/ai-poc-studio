@@ -1,3 +1,4 @@
+import { mount } from './studio.mjs';
 import {
   scenes,
   baseline,
@@ -70,7 +71,7 @@ $('modal').onclose = () => $('body').replaceChildren();
 $('privacy').onclick = () =>
   dialog(
     '数据与引擎',
-    '<p>规则基线仅在浏览器内运行，不调用大模型。页面不保存样本，刷新后清空。请先脱敏，避免上传原件。</p><p>本机版需要 Node.js 22 或更新版本。解压后执行 node server.mjs，打开 http://127.0.0.1:17862。仅在选择本地模型并点击运行后，样本才会逐条提交到本机 Ollama。使用受信任的离线模型。</p><p>WorkBuddy 只接收任务说明。请先确认客户授权和所用模型的数据边界，再手工交付脱敏样本。CSV 含提取字段，请妥善保管。客户报告只含汇总。</p>',
+    '<p>规则基线仅在浏览器内运行，不调用大模型。页面不保存样本，刷新后清空。请先脱敏，避免上传原件。</p><p>本机版需要 Node.js 22 或更新版本。解压后执行 node server.mjs，打开 http://127.0.0.1:17862。仅在主动调用时，需求、选题或汇总指标、字段评测样本才会提交到本机 Ollama。视频渲染在本地进行。使用受信任的离线模型。</p><p>WorkBuddy 默认只接收任务说明和场景参数，可选附上已脱敏需求。场景包包含需求原文，不包含客户视频和业务表。请先确认客户授权和所用模型的数据边界，再手工交付脱敏样本。CSV 含提取字段，请妥善保管。客户报告只含汇总。</p>',
   );
 function save(name, rows) {
   const a = document.createElement('a');
@@ -191,7 +192,11 @@ if (local) {
       for (const m of models)
         if (!Array.from($('engine').options).some((o) => o.value === m))
           $('engine').add(new Option('Ollama · ' + m, m));
-      if (models.length) return notify('已发现 ' + models.length + ' 个模型，可在规则基线下拉框中选择');
+      if (models.length)
+        return (
+          location.hash === '#lab' &&
+          notify('已发现 ' + models.length + ' 个模型，可在规则基线下拉框中选择')
+        );
     } catch {}
     notify('未找到本机模型，请启动 Ollama 并加载模型');
   };
@@ -533,7 +538,38 @@ $('useRate').onclick = () => {
   calculate();
   notify('已采用本批非通过比例，其他参数保持不变');
 };
+const studio = mount({
+  esc,
+  notify,
+  dialog,
+  save,
+  local,
+  refresh: () => {
+    if (location.hash === '#report') report();
+  },
+});
 function report() {
+  if ($('reportMode').value === 'studio') {
+    $('stamp').textContent =
+      new Date().toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' }) + ' · 工作台现场验收';
+    $('print').disabled = !finance;
+    $('paper').innerHTML =
+      studio.report() +
+      (finance
+        ? '<h3>独立测算 · ' +
+          esc($('device').value) +
+          ' · ' +
+          costSource +
+          '</h3><p>请将每条换算为一条视频、一篇稿件或一项 SKU。以下按月度人工、能耗与维护假设估算，未从演示自动推算。' +
+          (derived ? '当前使用字段评测的回退率，请先核对是否适用。' : '') +
+          '</p><div class="fields">' +
+          breakdown(finance) +
+          '</div><div class="fields">' +
+          keys.map((k) => pair(assumptions[k][0], fmt(values()[k], 2))).join('') +
+          '</div><p>按每月 720 小时、全量复核、回退另计人工计算，未计税费和融资成本。演示通过不代表生产验收。</p>'
+        : esc(costError));
+    return;
+  }
   const n = results.length,
     done = reviewed(),
     ok = passed();
@@ -602,15 +638,19 @@ function report() {
     '<small>PoC Studio · 小样本不能代表生产准确率或实际回款。本报告不包含业务原文和提取值。</small>';
 }
 function route() {
-  const current = ['lab', 'cost', 'report'].find((k) => '#' + k === location.hash) || 'lab';
+  const current = ['studio', 'lab', 'cost', 'report'].find((k) => '#' + k === location.hash) || 'studio';
+  if (current !== 'studio') studio.pause();
+  if (['studio', 'lab'].includes(current)) $('reportMode').value = current;
+  $('useRate').hidden = $('rateHint').hidden = $('reportMode').value !== 'lab';
   document.querySelectorAll('main>section').forEach((el) => (el.hidden = el.id !== current));
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.hash === '#' + current));
   $('rateHint').textContent =
     '返工和不可用均按回退处理。需全部复核后手动采用。换批或修改复核会将关联比例重置为 10%。';
+  calculate();
   if (current === 'report') report();
-  if (current === 'lab') calculate();
   window.scrollTo(0, 0);
 }
+$('reportMode').onchange = report;
 $('print').onclick = () => window.print();
 $('reset').onclick = () => {
   if (!confirm('清空样本、复核与成本参数，恢复演示？')) return;
@@ -620,7 +660,8 @@ $('reset').onclick = () => {
   $('restore').click();
   setSource('sample');
   run();
-  location.hash = 'lab';
+  studio.reset();
+  location.hash = 'studio';
   route();
 };
 window.onhashchange = route;
