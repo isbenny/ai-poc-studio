@@ -72,6 +72,9 @@ export const assets = [
   'style.css',
   'studio.css',
   'enterprise.css',
+  'console.mjs',
+  'wizard.mjs',
+  'NOTICE.txt',
   'trial.mjs',
   'app.mjs',
   'core.mjs',
@@ -91,6 +94,11 @@ export async function projectKit(
   read = async (name) => {
     const response = await fetch('./' + name, { cache: 'no-store' });
     if (!response.ok) throw Error('读取交付包资源失败 · ' + name);
+    if (name === 'index.html')
+      return (await response.text()).replace(
+        /<script nonce="[^"]*" type="module"/,
+        '<script type="module"',
+      );
     return new Uint8Array(await response.arrayBuffer());
   },
 ) {

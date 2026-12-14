@@ -58,7 +58,7 @@ function handle({ method, params, id }) {
         ? params.protocolVersion
         : '2025-06-18',
       capabilities: { tools: {} },
-      serverInfo: { name: 'poc-studio', version: '0.3.0' },
+      serverInfo: { name: 'poc-studio', version: '0.4.0' },
     });
   if (method === 'ping') return ok({});
   if (method === 'tools/list') return ok({ tools: list });

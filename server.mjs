@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { types } from './scenarios.mjs';
@@ -14,6 +15,9 @@ const files = {
   '/LICENSE': 'text/plain',
   '/server.mjs': 'text/plain',
   '/studio.css': 'text/css',
+  '/console.mjs': 'text/javascript',
+  '/wizard.mjs': 'text/javascript',
+  '/NOTICE.txt': 'text/plain',
   '/enterprise.css': 'text/css',
   '/project.json': 'application/json',
   '/dawn.mp4': 'video/mp4',
@@ -35,12 +39,15 @@ async function models() {
     .filter((n) => /^[\w./:-]{1,128}$/.test(n) && !/(embed|bge-|cloud|remote)/i.test(n));
 }
 const server = createServer(async (req, res) => {
+  const nonce = randomBytes(18).toString('base64');
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; media-src 'self' blob:; img-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "default-src 'self'; style-src 'self' 'nonce-" +
+      nonce +
+      "'; media-src 'self' blob:; img-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   );
   const send = (code, data = {}) => {
     res.statusCode = code;
@@ -68,6 +75,12 @@ const server = createServer(async (req, res) => {
           return res.end(data.subarray(a, b + 1));
         }
       }
+      if (url === '/index.html')
+        return res.end(
+          data
+            .toString()
+            .replace('<script type="module"', '<script nonce="' + nonce + '" type="module"'),
+        );
       return res.end(data);
     }
     if (req.method === 'GET' && url === '/api/models') return send(200, { models: await models() });

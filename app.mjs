@@ -1,3 +1,5 @@
+import { decorate } from './console.mjs';
+decorate(document);
 import { mount } from './studio.mjs';
 import {
   scenes,
@@ -409,7 +411,7 @@ function graph(c) {
     money(a) +
     '到' +
     money(b) +
-    '"><defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#3375ff" stop-opacity=".34"/><stop offset="1" stop-color="#3375ff" stop-opacity=".02"/></linearGradient></defs>' +
+    '"><defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#655bea" stop-opacity=".34"/><stop offset="1" stop-color="#655bea" stop-opacity=".02"/></linearGradient></defs>' +
     ticks
       .map((m, i) => {
         const x = 78 + 78 * i,
@@ -441,9 +443,9 @@ function graph(c) {
     y(a) +
     'L390 ' +
     y(b) +
-    '" stroke="#0052d9" stroke-width="2.25"/><circle cx="390" cy="' +
+    '" stroke="#5648da" stroke-width="2.25"/><circle cx="390" cy="' +
     y(b) +
-    '" r="6" fill="#0052d9" stroke="white" stroke-width="2"/></svg>'
+    '" r="6" fill="#5648da" stroke="white" stroke-width="2"/></svg>'
   );
 }
 const keys = Object.keys(assumptions);
@@ -648,9 +650,16 @@ function report() {
 }
 const mode = $('present');
 mode.onclick = () => {
+  if (
+    !document.body.classList.contains('present') &&
+    document.body.dataset.view === 'studio' &&
+    !studio.present()
+  )
+    return;
   const on = document.body.classList.toggle('present');
+
   mode.setAttribute('aria-pressed', String(on));
-  mode.querySelector('span').textContent = on ? '退出演示' : '客户演示';
+  $('presentText').textContent = on ? '退出演示' : '客户演示';
 };
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('modal').open && document.body.classList.contains('present'))
@@ -659,9 +668,6 @@ window.addEventListener('keydown', (e) => {
 function route() {
   const current = ['studio', 'lab', 'cost', 'report'].find((k) => '#' + k === location.hash) || 'studio';
   document.body.dataset.view = current;
-  $('crumb').textContent = { studio: '场景验证', lab: '字段评测', cost: '成本测算', report: '客户报告' }[
-    current
-  ];
   if (current !== 'studio') studio.pause();
   if (['studio', 'lab'].includes(current)) $('reportMode').value = current;
   $('useRate').hidden = $('rateHint').hidden = $('reportMode').value !== 'lab';
