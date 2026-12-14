@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      name="description"
+      content="在浏览器中验证业务样本，复核本地模型与 WorkBuddy 提取结果，试算电费、人工、维护与回本周期。"
+    />
+    <title>PoC Studio · AI 场景验证台</title>
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap top">
+        <a class="brand" href="#lab"><img src="mark.svg" width="29" alt="" />PoC Studio</a>
+        <nav>
+          <a href="#lab" data-i="layers">场景验证</a><a href="#cost" data-i="calc">成本测算</a
+          ><a href="#report" data-i="doc">客户报告</a>
+        </nav>
+        <div class="tools">
+          <button class="plain" id="privacy"><i></i>本地处理</button
+          ><a
+            aria-label="GitHub 源码"
+            href="https://github.com/isbenny/ai-poc-studio"
+            target="_blank"
+            rel="noopener"
+            data-i="git"
+          ></a>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section id="lab">
+        <div class="heading">
+          <div>
+            <h1>AI 场景验证台</h1>
+            <p>用一批业务样本，验证输出质量与投入回报。</p>
+          </div>
+          <a
+            class="button"
+            id="download"
+            href="https://github.com/isbenny/ai-poc-studio/releases/latest/download/poc-studio.zip"
+            data-i="down"
+            >下载本机版</a
+          >
+        </div>
+        <div class="grid">
+          <article class="samples">
+            <div class="row">
+              <h2 data-i="layers">验证样本</h2>
+              <select id="scene" aria-label="业务场景"></select>
+            </div>
+            <div class="tabs">
+              <button class="plain" id="sample">示例数据</button
+              ><button class="plain" id="paste">粘贴文本</button
+              ><button class="plain" id="import">导入文件</button><small id="count"></small>
+            </div>
+            <div id="lines"></div>
+            <div id="editor" hidden>
+              <textarea
+                id="raw"
+                autocomplete="off"
+                placeholder="每行一条已脱敏业务样本，最多 30 条。"
+                aria-label="业务文本"
+              ></textarea>
+            </div>
+            <div id="uploader" hidden>
+              <p>
+                选择 UTF-8 文本、Markdown 或 CSV，最多 256 KB。文本每行一条，CSV
+                需含「原文」列。仅使用获授权的脱敏资料。
+              </p>
+              <input id="file" type="file" accept=".txt,.md,.csv" aria-label="选择文件" /><button
+                class="plain link"
+                id="template"
+              >
+                下载 CSV 示例
+              </button>
+            </div>
+            <div class="row actions">
+              <label class="engine" data-i="chip"
+                ><select id="engine" aria-label="验证引擎">
+                  <option value="rule">规则基线</option>
+                  <option value="wb">WorkBuddy 协作</option>
+                </select></label
+              ><button class="primary" id="run" data-i="play">运行验证</button>
+            </div>
+            <small id="hint" role="status"></small>
+          </article>
+          <article id="impact">
+            <div class="row">
+              <h2 data-i="trend">收益试算</h2>
+              <a class="button square" href="#cost" aria-label="编辑测算参数" data-i="edit"></a>
+            </div>
+            <div id="chart"></div>
+          </article>
+        </div>
+        <article class="results">
+          <div class="row">
+            <h2 data-i="result">验证结果</h2>
+            <small id="stat"></small><button id="export" data-i="down">导出 CSV</button>
+          </div>
+          <div id="table"></div>
+          <small id="engineNote"></small>
+        </article>
+      </section>
+      <section id="cost" hidden>
+        <div class="heading">
+          <div>
+            <h1>成本测算</h1>
+            <p>用客户报价、插座实测功率和真实工时替换示例值。</p>
+          </div>
+          <button id="restore">恢复示例</button>
+        </div>
+        <div class="grid">
+          <article>
+            <div class="row">
+              <h2 data-i="calc">测算参数</h2>
+              <select id="device" aria-label="设备名称">
+                <option>自定义设备</option>
+                <option>NVIDIA DGX Spark</option>
+                <option>ASUS Ascent GX10</option>
+                <option>RTX 工作站</option>
+                <option>已有设备</option>
+              </select>
+            </div>
+            <p>设备名只用于报告。默认按每月 30 天持续通电，关机时段可用折算后的待机功率。</p>
+            <div id="params"></div>
+            <button id="useRate">采用本批人工回退率</button>
+            <p id="rateHint"></p>
+          </article>
+          <article>
+            <h2 data-i="trend">投入与回报</h2>
+            <div id="balance" aria-live="polite"></div>
+            <a class="button primary" href="#report">查看客户报告 →</a>
+          </article>
+        </div>
+      </section>
+      <section id="report" hidden>
+        <div class="heading">
+          <div>
+            <h1>AI 场景验证报告</h1>
+            <p id="stamp"></p>
+          </div>
+          <button class="primary" id="print" data-i="down">打印 / 存为 PDF</button>
+        </div>
+        <article id="paper"></article>
+      </section>
+      <footer>
+        <span>PoC Studio · 本次会话仅在内存中保留</span
+        ><button class="plain" id="reset">清空会话</button>
+      </footer>
+    </main>
+    <dialog id="modal">
+      <div class="row">
+        <h2 id="dialogTitle"></h2>
+        <button id="close" aria-label="关闭">×</button>
+      </div>
+      <div id="body"></div>
+    </dialog>
+    <div role="status" id="toast" hidden></div>
+  </body>
+</html>
