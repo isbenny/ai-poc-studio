@@ -1,3 +1,5 @@
+import { solution, exportReport } from './solution.mjs';
+import { compareServer } from './blueprint.mjs';
 import { decorate } from './console.mjs';
 decorate(document);
 import { mount } from './studio.mjs';
@@ -74,7 +76,7 @@ $('modal').onclose = () => $('body').replaceChildren();
 $('privacy').onclick = () =>
   dialog(
     '数据与引擎',
-    '<p>规则基线仅在浏览器内运行，不调用大模型。页面不保存样本，刷新后清空。请先脱敏，避免上传原件。</p><p>本机版需要 Node.js 22 或更新版本。解压后执行 node server.mjs，打开 http://127.0.0.1:17862。仅在主动调用时，需求、选题或汇总指标、字段评测样本才会提交到本机 Ollama。视频渲染在本地进行。使用受信任的离线模型。</p><p>WorkBuddy 默认只接收任务说明和场景参数，可选附上已脱敏需求。场景包包含需求原文，不包含客户视频和业务表。请先确认客户授权和所用模型的数据边界，再手工交付脱敏样本。CSV 含提取字段，请妥善保管。客户报告只含汇总。</p>',
+    '<p>规则基线仅在浏览器内运行，不调用大模型。页面不保存样本，刷新后清空。请先脱敏，避免上传原件。</p><p>本机版需要 Node.js 22 或更新版本。解压后执行 node server.mjs，打开 http://127.0.0.1:17862。仅在主动调用时，需求、选题或汇总指标、字段评测样本才会提交到本机 Ollama。视频渲染在本地进行。使用受信任的离线模型。</p><p>WorkBuddy 默认只接收任务说明和场景参数，可选附上已脱敏需求。场景包包含需求原文，不包含客户视频和业务表。请先确认客户授权和所用模型的数据边界，再手工交付脱敏样本。CSV 含提取字段，请妥善保管。客户方案会包含业务描述、编排和现场结论，不含试跑样本与回执原文，请先脱敏。</p>',
   );
 function save(name, rows) {
   const a = document.createElement('a');
@@ -87,6 +89,7 @@ function detach() {
   if (derived) {
     $('fallback').value = defaults().fallback;
     derived = false;
+    invalidateCosts();
     costSource = '自定义参数 · 回退率已重置';
     calculate();
   }
@@ -154,7 +157,8 @@ $('file').onchange = async () => {
   rows = [];
   renderLines();
   try {
-    if (file.size > 262144 || !/\.(txt|md|csv)$/i.test(file.name)) throw Error('请检查文件大小和格式');
+    if (file.size > 262144 || !/\.(txt|md|csv)$/i.test(file.name))
+      throw Error('请检查文件大小和格式');
     const raw = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
     if (batch !== epoch) return;
     rows = inputs(raw, /\.csv$/i.test(file.name));
@@ -167,7 +171,8 @@ $('file').onchange = async () => {
       $('hint').textContent = e instanceof TypeError ? '请先另存为 UTF-8 文件' : e.message;
   }
 };
-$('template').onclick = () => save('samples.csv', [['原文'], ...scenes[scene].samples.map((t) => [t])]);
+$('template').onclick = () =>
+  save('samples.csv', [['原文'], ...scenes[scene].samples.map((t) => [t])]);
 Object.entries(scenes).forEach(([k, s]) => $('scene').add(new Option(s.title, k)));
 $('scene').onchange = () => {
   scene = $('scene').value;
@@ -346,7 +351,9 @@ function renderTable() {
             i +
             '">' +
             status
-              .map((k, j) => '<option ' + (j === r.review ? 'selected' : '') + '>' + k + '</option>')
+              .map(
+                (k, j) => '<option ' + (j === r.review ? 'selected' : '') + '>' + k + '</option>',
+              )
               .join('') +
             '</select></td></tr>',
         )
@@ -491,16 +498,41 @@ function breakdown(c) {
     pair('两年累计净收益', money(c.total))
   );
 }
+function hardware() {
+  const fee = $('cloudFee').valueAsNumber;
+  const c = finance && compareServer(values(), finance, fee);
+  if (!c) return '<p>待确认。请填写可被替代的月度推理费用并核实测算参数。</p>';
+  return (
+    '<div class="fields">' +
+    pair('可停用的现有费用 / 月', money(fee)) +
+    pair('本地电费与维护 / 月', money(c.recurring)) +
+    pair('每月增量净节省', money(c.saving)) +
+    pair('硬件与部署回本', pay({ payback: c.months })) +
+    pair('两年累计差额', money(c.delta24)) +
+    pair('两年回本所需替代额 / 月', money(c.threshold)) +
+    '</div><p>仅比较同等任务量、质量和人力下的推理替代。两端共同费用抵消，新增成本须另计。与整套方案回报分开看，不能相加。</p>'
+  );
+}
+function invalidateCosts() {
+  $('costReady').checked = false;
+}
+$('cost').addEventListener('input', (e) => {
+  if (e.target.id !== 'costReady') invalidateCosts();
+});
+$('cloudFee').oninput = calculate;
 function calculate() {
   try {
     finance = estimate(values());
     costError = '';
   } catch (e) {
     finance = null;
+    invalidateCosts();
+    $('serverDelta').textContent = '请先修正测算参数。';
     costError = e.message;
     $('chart').textContent = $('balance').textContent = costError;
     return;
   }
+  $('serverDelta').innerHTML = hardware();
   const c = finance;
   $('chart').innerHTML =
     '<div><div class="money"><span>¥ </span>' +
@@ -516,7 +548,9 @@ function calculate() {
     '<b>' +
     fmt(Math.abs(c.saved)) +
     ' 小时</b></div></div>';
-  $('chart').querySelector('svg').insertAdjacentHTML('beforebegin', '<small>累计净收益（元）</small>');
+  $('chart')
+    .querySelector('svg')
+    .insertAdjacentHTML('beforebegin', '<small>累计净收益（元）</small>');
   $('balance').innerHTML =
     breakdown(c) +
     '<p>每条都需复核。返工和不可用的记录另计一次完整人工处理。节省工时按兑现比例折算，新增工时全额计费。</p><p>每月净收益扣除电费、维护和订阅。回本按固定月收益算，未计税费、融资和残值。工时兑现设为 0 可查看没有现金节省的情形。</p>';
@@ -527,6 +561,8 @@ $('params').oninput = (e) => {
   calculate();
 };
 $('restore').onclick = () => {
+  invalidateCosts();
+  $('cloudFee').value = '';
   for (const k of keys) $(k).value = defaults()[k];
   $('device').selectedIndex = 0;
   costSource = '示例参数';
@@ -537,6 +573,7 @@ $('useRate').onclick = () => {
   if (!results.length || reviewed() !== results.length) return notify('请先逐条完成复核');
   $('fallback').value = +(100 * (1 - passed() / results.length)).toFixed(2);
   derived = true;
+  invalidateCosts();
   costSource = '含本批回退率';
   calculate();
   notify('已采用本批非通过比例，其他参数保持不变');
@@ -551,11 +588,69 @@ const studio = mount({
     if (location.hash === '#report') report();
   },
 });
+const plan = solution({
+  local,
+  notify,
+  dialog,
+  esc,
+  resetCost: invalidateCosts,
+  refresh: () => {
+    if (location.hash === '#report') report();
+  },
+});
+$('saveReport').onclick = exportReport;
 function report() {
+  const isPlan = $('reportMode').value === 'solution';
+  $('reportTitle').textContent = isPlan ? '客户方案与验证报告' : 'AI 场景验证报告';
+  $('solutionLinks').hidden = $('saveReport').hidden = !isPlan;
+  $('withCosts').disabled = isPlan && !$('costReady').checked;
   const showCosts = $('withCosts').checked;
   const pending =
     '<h3>成本与回报</h3><p>待确认。请核实业务量、人工成本、硬件报价、用电和维护费用后再附上测算。</p>';
 
+  if (isPlan) {
+    $('stamp').textContent =
+      new Date().toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' }) +
+      ' · 售前试点方案 · 请确认脱敏后再分享';
+    try {
+      let html = plan.report() + '<h3>04　人工与整套方案对比</h3>';
+      if (showCosts && $('costReady').checked && finance) {
+        const c = finance;
+        html +=
+          '<p>设备标记　' +
+          esc($('device').value) +
+          ' · ' +
+          costSource +
+          '。仅为假设测算，未验证报价。' +
+          (derived ? '回退率取自独立字段评测，需核实适用性。' : '') +
+          '</p>' +
+          '<div class="proposalPair"><div>每月工时变化<b>' +
+          fmt(c.before) +
+          ' → ' +
+          fmt(c.after) +
+          ' 小时</b></div><div>每月净收益<b>' +
+          money(c.net) +
+          '</b></div><div>静态回本<b>' +
+          pay(c) +
+          '</b></div></div>' +
+          '<div class="fields">' +
+          breakdown(c) +
+          '</div><h3>05　单独评估本地服务器</h3>' +
+          (plan.hasLocal() ? hardware() : '<p>未配置本地任务，硬件价值待确认。</p>') +
+          '<h3>测算依据</h3><div class="fields">' +
+          keys.map((k) => pair(assumptions[k][0], fmt(values()[k], 4))).join('') +
+          '</div><p>按每月 720 小时通电、全量复核、回退另计一次人工计算。人工价值按兑现比例折算，新增工时全额计费。静态估算未计税费、融资和残值，实测速度不直接折算人工收益。</p>';
+      } else
+        html +=
+          '<p>成本和回报待确认。请在成本测算页核对工时、报价、电费、可替代推理费用与维护费用，再决定是否附上。</p>';
+      $('paper').innerHTML = html;
+      $('saveReport').disabled = $('print').disabled = false;
+    } catch (e) {
+      $('paper').textContent = e.message;
+      $('print').disabled = $('saveReport').disabled = true;
+    }
+    return;
+  }
   if ($('reportMode').value === 'studio') {
     $('stamp').textContent =
       new Date().toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' }) + ' · 工作台现场验收';
@@ -666,18 +761,22 @@ window.addEventListener('keydown', (e) => {
     mode.click();
 });
 function route() {
-  const current = ['studio', 'lab', 'cost', 'report'].find((k) => '#' + k === location.hash) || 'studio';
+  const current =
+    ['solution', 'studio', 'lab', 'cost', 'report'].find((k) => '#' + k === location.hash) ||
+    (new URLSearchParams(location.search).has('demo') ? 'studio' : 'solution');
   document.body.dataset.view = current;
   if (current !== 'studio') studio.pause();
-  if (['studio', 'lab'].includes(current)) $('reportMode').value = current;
+  if (['solution', 'studio', 'lab'].includes(current)) $('reportMode').value = current;
   $('useRate').hidden = $('rateHint').hidden = $('reportMode').value !== 'lab';
   document.querySelectorAll('main>section').forEach((el) => (el.hidden = el.id !== current));
-  document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.hash === '#' + current));
+  document
+    .querySelectorAll('nav a')
+    .forEach((a) => a.classList.toggle('on', a.hash === '#' + current));
   $('rateHint').textContent =
     '返工和不可用均按回退处理。需全部复核后手动采用。换批或修改复核会将关联比例重置为 10%。';
   calculate();
   if (current === 'report') {
-    $('withCosts').checked = false;
+    $('withCosts').checked = $('reportMode').value === 'solution' && $('costReady').checked;
     report();
   }
   window.scrollTo(0, 0);
@@ -697,7 +796,8 @@ $('reset').onclick = () => {
   setSource('sample');
   run();
   studio.reset();
-  location.hash = 'studio';
+  plan.reset();
+  location.hash = 'solution';
   route();
 };
 window.onhashchange = route;

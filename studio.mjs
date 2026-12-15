@@ -1,3 +1,5 @@
+import { planner } from './diagnosis.mjs';
+import { example, scope, sheet } from './intake.mjs';
 import { controls, decorate } from './console.mjs';
 import { transition, guidance } from './wizard.mjs';
 import { types, recipes, interpret, check_flow, expert, task } from './scenarios.mjs';
@@ -24,20 +26,32 @@ export function mount({ esc, notify, dialog, save, local, refresh }) {
   $('env').textContent = local ? '本机运行' : '网页演示';
   let stage = 0,
     edited = false;
-  const dirty = () => $('brief').value.trim() !== p.brief;
+  let reselect = false;
+  const dirty = () => reselect || $('brief').value.trim() !== p.brief;
   const render = controls(move, (kind) => {
-    if (kind !== p.type)
+    if (kind !== p.type || dirty())
       selectRecipe(kind === 'shop' ? 7 : recipes.findIndex(([type]) => type === kind));
   });
+  const plan = planner($('diagnosis'), esc, () => move(1));
   function inputState() {
     $('briefCount').textContent = $('brief').value.length + ' / 480';
-    $('match').textContent = dirty()
-      ? '修改后将在下一步重新匹配场景'
-      : p.uncertain
-        ? '请确认自定义流程'
-        : '';
-    $('pending').hidden = !dirty();
-    $('panel').inert = dirty();
+    const changed = dirty();
+    $('match').textContent = changed ? '请在需求诊断中确认本轮交付物。' : '';
+    $('diagnosis').hidden = !changed;
+    $('preview').hidden = changed || stage === 3;
+    $('quickSlot').hidden = changed || stage === 3;
+    $('assist').hidden = changed || stage > 1;
+    $('navigation').hidden = changed;
+    $('tryLabel').textContent = changed
+      ? '撤销修改'
+      : scope(p).rest.length
+        ? '重选交付物'
+        : '试试混合需求';
+    $('studio').classList.toggle('planning', changed);
+    if (changed) {
+      panel?.pause?.();
+      plan.load($('brief').value, p.index);
+    } else $('diagnosis').replaceChildren();
     render(stage, p.type, dirty());
   }
   function selectRecipe(i) {
@@ -63,6 +77,9 @@ export function mount({ esc, notify, dialog, save, local, refresh }) {
     $('deliverySlot').hidden = stage !== 3;
     $(stage === 3 ? 'deliverySlot' : 'quickSlot').append($('handoff'));
     $('runBrief').textContent = p.brief;
+    const a = scope(p);
+    $('scopeSummary').textContent =
+      '本轮交付 · ' + a.file + (a.rest.length ? '。另行确认 · ' + a.rest.join('、') : '');
     $('progressNote').textContent = log;
     $('auditNote').textContent = panel?.auditNote?.() || '';
     if (stage === 3) {
@@ -82,12 +99,13 @@ export function mount({ esc, notify, dialog, save, local, refresh }) {
     if (target > 0 && dirty()) {
       const text = $('brief').value;
       try {
-        interpret(text, p.index);
+        const selected = plan.choice();
         if (!replaceAllowed()) return;
-        build(p.index, text);
+        build(selected.index, text, {}, selected);
       } catch (e) {
         notify(e.message);
-        $('brief').focus();
+        if (!text.trim()) $('brief').focus();
+        else plan.focus();
         return;
       }
     }
@@ -127,15 +145,26 @@ export function mount({ esc, notify, dialog, save, local, refresh }) {
     if (p) evidenceChanged();
   }
   function fresh() {
-    if ($('brief').value.trim() !== p.brief) {
+    if (dirty()) {
       notify('需求已变化，请先生成工作台');
       return false;
     }
     return true;
   }
   const spec = () => (panel?.spec ? panel.spec() : p);
-  function build(index, brief = recipes[index][2], config = {}) {
-    const next = interpret(brief, index);
+  function build(index, brief = recipes[index][2], config = {}, selected) {
+    const next =
+      selected ??
+      interpret(brief, index, {
+        kind: config.kind,
+        topic: config.topic,
+        amount:
+          config.kind === 'video'
+            ? config.seconds
+            : config.kind === 'shop'
+              ? config.days
+              : undefined,
+      });
     if (next.type === 'flow' && config.steps) {
       check_flow({ steps: config.steps, stage: 0, action: 'next', reason: '' });
       next.steps = config.steps;
@@ -149,13 +178,19 @@ export function mount({ esc, notify, dialog, save, local, refresh }) {
       Number.isFinite(config.clip.end)
     )
       Object.assign(next, { clip: config.clip, ratio: config.clip.ratio, mute: config.clip.mute });
-    if (next.type === 'shop' && Number.isInteger(config.days) && config.days >= 1 && config.days <= 90)
+    if (
+      next.type === 'shop' &&
+      Number.isInteger(config.days) &&
+      config.days >= 1 &&
+      config.days <= 90
+    )
       next.days = config.days;
     version++;
     revision++;
     panel?.destroy?.();
     attached = '';
     modelRun = '';
+    reselect = false;
     p = next;
     $('brief').value = p.brief;
     $('examples').value = p.index;
@@ -203,15 +238,19 @@ export function mount({ esc, notify, dialog, save, local, refresh }) {
     $('preview').classList.remove('fresh');
     void $('preview').offsetWidth;
     $('preview').classList.add('fresh');
-    panel = { flow: flowPanel, video: videoPanel, media: mediaPanel, shop: shopPanel }[p.type](body, p, {
-      save,
-      dialog,
-      notify,
-      esc,
-      record: (s) => {
-        if (v === version) record(s);
+    panel = { flow: flowPanel, video: videoPanel, media: mediaPanel, shop: shopPanel }[p.type](
+      body,
+      p,
+      {
+        save,
+        dialog,
+        notify,
+        esc,
+        record: (s) => {
+          if (v === version) record(s);
+        },
       },
-    });
+    );
     decorate(body);
     inputState();
     display(0);
@@ -256,7 +295,23 @@ export function mount({ esc, notify, dialog, save, local, refresh }) {
     build(7);
   }
   reset();
+  $('tryBrief').onclick = () => {
+    const cancel = dirty();
+    reselect = !cancel && scope(p).rest.length > 0;
+    $('brief').value = cancel || reselect ? p.brief : example;
+    revision++;
+    inputState();
+  };
+  $('saveScope').onclick = () => {
+    const s = spec();
+    if (!s) return notify('请先核对工作台参数，视频需要等待素材加载完成。');
+    download(
+      'scope-' + p.type + '.md',
+      new Blob([sheet(s)], { type: 'text/markdown;charset=utf-8' }),
+    );
+  };
   const preset = new URLSearchParams(location.search).get('demo');
+  if (preset === 'diagnose') $('tryBrief').click();
   if (preset && Object.hasOwn(types, preset))
     build(preset === 'shop' ? 7 : recipes.findIndex((r) => r[0] === preset));
   const rev = revision;
@@ -275,10 +330,13 @@ export function mount({ esc, notify, dialog, save, local, refresh }) {
         d.brief.length <= 480
       ) {
         build(d.index, d.brief, d);
+        if (!location.hash) location.hash = 'studio';
         refresh();
       }
     })
-    .catch(() => {});
+    .catch(() => {
+      if (!preset) notify('未能恢复场景配置，请核对项目文件。');
+    });
   $('examples').onchange = (e) => selectRecipe(+e.target.value);
   $('brief').oninput = () => {
     revision++;
@@ -295,7 +353,7 @@ export function mount({ esc, notify, dialog, save, local, refresh }) {
     );
     $('configText').insertAdjacentHTML(
       'beforebegin',
-      '<label class="consent"><input type="checkbox" id="include">附上需求原文和已选择的 AI 建议（可能进入链接历史）</label>',
+      '<label class="consent"><input type="checkbox" id="include">附上需求原文、选题和已选择的 AI 建议（可能进入链接历史）</label>',
     );
     $('cp').insertAdjacentHTML(
       'afterend',
@@ -319,7 +377,7 @@ export function mount({ esc, notify, dialog, save, local, refresh }) {
     if (!s) return notify('请检查当前参数');
     if (
       !confirm(
-        '场景包包含需求原文、当前参数与流程名称、公开样例、专家、Skill 和本机连接器源码。请确认已脱敏。不会打包客户视频、稿件和商品表。',
+        '场景包包含需求原文、选题、当前参数与流程名称、公开样例、专家、Skill 和本机连接器源码。请确认已脱敏。不会打包客户视频、稿件和商品表。',
       )
     )
       return;
@@ -349,7 +407,9 @@ export function mount({ esc, notify, dialog, save, local, refresh }) {
     $('edition').href = '#studio';
     $('edition').onclick = (e) => {
       e.preventDefault();
-      discover().then(() => notify(model.value ? '已刷新本机模型' : '未发现本机模型，请检查 Ollama'));
+      discover().then(() =>
+        notify(model.value ? '已刷新本机模型' : '未发现本机模型，请检查 Ollama'),
+      );
     };
     discover();
   }
@@ -377,7 +437,8 @@ export function mount({ esc, notify, dialog, save, local, refresh }) {
       if (!r.ok) throw Error('请检查 Ollama 是否忙碌及模型是否支持结构化输出');
       const { draft } = await r.json();
       if (version !== n) return;
-      if (!fresh() || (panel.aiContext?.() || '') !== context) throw Error('需求或渠道变化，请重新生成');
+      if (!fresh() || (panel.aiContext?.() || '') !== context)
+        throw Error('需求或渠道变化，请重新生成');
       draftOrigin = context;
       modelRun = who + ' · ' + ((performance.now() - start) / 1000).toFixed(1) + ' 秒';
       $('aiInfo').textContent = '本机实测 ' + modelRun + ' · 内容待核实';
@@ -414,8 +475,10 @@ export function mount({ esc, notify, dialog, save, local, refresh }) {
     pause: () => panel?.pause?.(),
     report() {
       const t = types[p.type];
-      if (dirty()) return '<h3>需求待应用</h3><p>请返回操作台应用最新需求，重新验证后再生成报告。</p>';
-      return `<h3>${t.name} · ${recipes[p.index][1]}</h3><p>${t.source}</p><p>现场判定　<b>${esc($('verdict').value)}</b>　${esc(log || '尚未完成操作')}</p><p>验收依据　${t.check}</p>${panel?.auditNote ? '<p>批次核对　' + esc(panel.auditNote()) + '</p>' : ''}<p>本机 AI　${esc(modelRun || '本场景暂无模型运行记录')}。剪辑、排期、补货计算与大模型推理分开记录。</p><p>WorkBuddy 配置　${t.role} / ${t.skill} / ${t.tool}。本页不能验证客户端是否执行成功，请另核专家、技能和连接器回执。</p>`;
+      if (dirty())
+        return '<h3>需求待应用</h3><p>请返回操作台应用最新需求，重新验证后再生成报告。</p>';
+      const a = scope(p);
+      return `<h3>${t.name} · ${recipes[p.index][1]}</h3><p>${t.source}</p><p>本轮交付　${a.file}${a.rest.length ? '。另行确认　' + a.rest.join('、') : ''}</p><p>现场判定　<b>${esc($('verdict').value)}</b>　${esc(log || '尚未完成操作')}</p><p>验收依据　${t.check}</p>${panel?.auditNote ? '<p>批次核对　' + esc(panel.auditNote()) + '</p>' : ''}<p>本机 AI　${esc(modelRun || '本场景暂无模型运行记录')}。剪辑、排期、补货计算与大模型推理分开记录。</p><p>WorkBuddy 配置　${t.role} / ${t.skill} / ${t.tool}。本页不能验证客户端是否执行成功，请另核专家、技能和连接器回执。</p>`;
     },
   };
 }

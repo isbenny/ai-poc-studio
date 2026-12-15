@@ -163,10 +163,26 @@ export function controls(move, pick) {
           </Button>
         )}
         <Button size="large" type="primary" onClick={() => move(stage + 1)}>
-          {[dirty ? '应用需求并验证' : '开始验证', '进入验收', '生成交付方案', '查看客户报告'][stage]}
+          {
+            [dirty ? '应用需求并验证' : '开始验证', '进入验收', '生成交付方案', '查看客户报告'][
+              stage
+            ]
+          }
           <ArrowRight size={17} />
         </Button>
       </>,
     );
   };
+}
+export function solutionSteps(move) {
+  const render = root('solutionBar');
+  return (current) =>
+    render(
+      <Steps
+        current={current}
+        responsive={false}
+        onChange={move}
+        items={['明确需求', '组织任务', '验证算力', '客户方案'].map((title) => ({ title }))}
+      />,
+    );
 }

@@ -69,6 +69,7 @@ export function mediaPanel(root, p, { save, record, esc, notify }) {
       const next = plan_posts({ topic: el('topic').value, date: el('date').value });
       if (changed && !confirm('重排将替换本次编辑及审稿状态，继续吗？')) return;
       posts = next;
+      p.topic = el('topic').value.trim();
       changed = false;
       record('');
       display();
@@ -168,7 +169,8 @@ export function shopPanel(root, p, { record, save, esc, notify, dialog }) {
       el('shopHint').textContent = label + ' · 已确认 ' + chosen + ' 项 · 不会下单';
       if (audit.blocked()) el('shopHint').textContent = '核对异常，请先复核差异。';
       if (audit.blocked()) record('核对异常，待复核');
-      else if (!chosen && audit.checked()) record('已核对 ' + computed.length + ' 项 · 尚未确认采购');
+      else if (!chosen && audit.checked())
+        record('已核对 ' + computed.length + ' 项 · 尚未确认采购');
       if (chosen) {
         const qty = computed.reduce((sum, r, i) => sum + (selected[i].checked ? r.qty : 0), 0);
         record(
@@ -243,7 +245,8 @@ export function shopPanel(root, p, { record, save, esc, notify, dialog }) {
   return {
     auditNote: () => audit.note(),
     spec: () => (computed.length ? { ...p, days: el('days').valueAsNumber } : null),
-    aiContext: () => el('kpis').innerText + '，目标覆盖 ' + el('days').value + ' 天，不提供商品明细。',
+    aiContext: () =>
+      el('kpis').innerText + '，目标覆盖 ' + el('days').value + ' 天，不提供商品明细。',
   };
 }
 export function flowPanel(root, p, { record, save, esc, notify }) {
@@ -259,7 +262,8 @@ export function flowPanel(root, p, { record, save, esc, notify }) {
     const complete = stage === steps.length - 1;
     el('flowList').innerHTML = steps
       .map(
-        (s, i) => `<div class="${i === stage ? 'now' : ''}">${i < stage ? '✓' : i + 1}　${esc(s)}</div>`,
+        (s, i) =>
+          `<div class="${i === stage ? 'now' : ''}">${i < stage ? '✓' : i + 1}　${esc(s)}</div>`,
       )
       .join('');
     el('returnStep').disabled = !stage || complete;

@@ -6,7 +6,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       name="description"
-      content="从客户需求搭建视频剪辑、自媒体和电商工作台。用 WorkBuddy 组织交付，本地完成试剪、排期和库存测算。"
+      content="按客户需求编排 WorkBuddy 专家、技能、连接器与人工复核，验证本地算力并生成试点方案与成本报告。"
     />
     <title>PoC Studio · AI 场景验证台</title>
     <link rel="icon" href="mark.svg" />
@@ -18,10 +18,11 @@
   <body>
     <header>
       <div class="wrap top">
-        <a href="#studio" class="brand"><img src="mark.svg" width="32" alt="" />PoC Studio</a>
+        <a href="#solution" class="brand"><img src="mark.svg" width="32" alt="" />PoC Studio</a>
         <nav aria-label="主导航">
-          <a href="#studio"><span data-glyph="studio"></span>操作台</a>
-          <a href="#lab"><span data-glyph="lab"></span>字段评测</a>
+          <a href="#solution"><span data-glyph="stack"></span>方案台</a>
+          <a href="#studio"><span data-glyph="studio"></span>专项演示</a>
+          <a href="#lab"><span data-glyph="lab"></span>评测</a>
           <a href="#cost"><span data-glyph="cost"></span>成本测算</a>
           <a href="#report"><span data-glyph="report"></span>客户报告</a>
         </nav>
@@ -44,9 +45,10 @@
       </div>
     </header>
     <main class="wrap">
-      <section id="studio">
+      <section id="solution" hidden></section>
+      <section id="studio" hidden>
         <div class="workspace-title">
-          <h1>AI 场景验证台</h1>
+          <h1>专项业务演示</h1>
           <a
             class="plain"
             href="https://github.com/isbenny/ai-poc-studio/releases/latest/download/poc-studio.zip"
@@ -59,12 +61,18 @@
         <div class="studio-grid">
           <article id="guide">
             <div id="builder">
-              <h2><span data-glyph="settings"></span>场景配置</h2>
+              <div class="row">
+                <h2><span data-glyph="settings"></span>场景配置</h2>
+                <button class="plain link" id="tryBrief">
+                  <span data-glyph="tools"></span><span id="tryLabel">试试混合需求</span>
+                </button>
+              </div>
               <div id="shortcuts" aria-label="业务场景"></div>
               <label class="field-title" for="examples">场景模板</label>
               <select id="examples" aria-label="场景模板"></select>
               <div class="row brief-label">
-                <label class="field-title" for="brief">客户需求</label><small id="briefCount"></small>
+                <label class="field-title" for="brief">客户需求</label
+                ><small id="briefCount"></small>
               </div>
               <textarea
                 id="brief"
@@ -77,6 +85,10 @@
             <div id="runStep" hidden>
               <h2><span data-glyph="play"></span>验证任务</h2>
               <p id="runBrief"></p>
+              <div id="scopeSummary"></div>
+              <button class="plain link" id="saveScope">
+                <span data-glyph="download"></span>下载验证单
+              </button>
               <ol id="instructions"></ol>
               <div id="auditBox" hidden></div>
               <small id="progressNote" role="status"></small>
@@ -117,6 +129,7 @@
             </details>
             <div id="navigation"></div>
           </article>
+          <article id="diagnosis" hidden aria-label="需求诊断"></article>
           <article id="preview">
             <div class="row preview-title">
               <h2><span data-glyph="studio"></span><span id="panelName"></span></h2>
@@ -124,7 +137,6 @@
             </div>
             <p id="workflow"></p>
             <div id="panel"></div>
-            <div id="pending" hidden>需求已修改，点击「应用需求并验证」更新工作台。</div>
           </article>
           <div id="deliverySlot" hidden></div>
         </div>
@@ -243,6 +255,24 @@
           <article>
             <h2 data-i="trend">投入与回报</h2>
             <div id="balance" aria-live="polite"></div>
+            <h3>单独评估服务器投入</h3>
+            <label
+              >可被本地推理替代的现有费用 · 元/月<input
+                type="number"
+                min="0"
+                step="any"
+                id="cloudFee"
+                placeholder="待确认"
+            /></label>
+            <p>只填部署后能停用的费用。仍需支付的订阅与 API 另填左侧，不重复计入。</p>
+            <div id="serverDelta" aria-live="polite"></div>
+            <label id="costConsent"
+              ><input
+                id="costReady"
+                type="checkbox"
+                autocomplete="off"
+              />已逐项核对本轮假设，允许在客户方案中引用</label
+            >
             <a class="button primary" href="#report">查看客户报告 →</a>
           </article>
         </div>
@@ -250,19 +280,27 @@
       <section id="report" hidden>
         <div class="heading">
           <div>
-            <h1>AI 场景验证报告</h1>
+            <h1 id="reportTitle">AI 场景验证报告</h1>
             <p id="stamp"></p>
           </div>
-          <button class="primary" id="print" data-i="down">打印 / 存为 PDF</button>
+          <div class="row">
+            <button id="saveReport" hidden>下载方案 HTML</button
+            ><button class="primary" id="print" data-i="down">打印 / 存为 PDF</button>
+          </div>
         </div>
         <div class="row report-options">
           <select id="reportMode" aria-label="报告类型">
+            <option value="solution">客户方案与验证报告</option>
             <option value="studio">工作台验收</option>
-            <option value="lab">字段评测</option>
+            <option value="lab">评测</option>
           </select>
           <label
-            ><input type="checkbox" id="withCosts" autocomplete="off" /> 附上成本测算（仅供估算）</label
+            ><input type="checkbox" id="withCosts" autocomplete="off" />
+            附上成本测算（仅供估算）</label
           >
+        </div>
+        <div class="report-options row" id="solutionLinks" hidden>
+          <button id="revise">返回编排</button><a href="#cost">核对测算参数 →</a>
         </div>
         <article id="paper"></article>
       </section>

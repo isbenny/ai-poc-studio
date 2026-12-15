@@ -1,10 +1,21 @@
-# PoC Studio · 企业 AI 工作台搭建与验证
+# PoC Studio · WorkBuddy 与本地算力方案验证台
 
-**现场接需求，跑一遍业务，带走能继续用的工作台。** 从一段原片、一场活动或一批 SKU 开始，做出客户能检查的产物。
+**把客户的一项业务拆成可交接的任务，分别验证 WorkBuddy 如何协作、算力服务器能做什么、投入能否回收。**
 
-[打开搭建台](https://isbenny.github.io/ai-poc-studio/) · [下载本机版](https://github.com/isbenny/ai-poc-studio/releases/latest/download/poc-studio.zip) · [接入 WorkBuddy](WORKBUDDY.md) · [架构与成本](DESIGN.md)
+[打开方案台](https://isbenny.github.io/ai-poc-studio/) · [下载本机版](https://github.com/isbenny/ai-poc-studio/releases/latest/download/poc-studio.zip) · [接入 WorkBuddy](WORKBUDDY.md) · [架构与成本](DESIGN.md)
 
 Local-first AI pilot studio for enterprise demos. Run an interactive workflow, review outputs, and take home an offline workspace, a WorkBuddy skill and a read-only MCP server. No package install or analytics. MIT.
+
+## 带着自己的业务来演示
+
+1. **明确需求**　选择「自定义需求」，填写目标、输入、产物和验收标准。也可以从虚构的售后工单开始。
+2. **组织任务**　按业务调整专家、MCP、Skill、本地计算和人工复核的顺序与产物。打开「交接演练」模拟推进和退回。用「生成 WorkBuddy 指令」预览、下载或进入客户端，实际提交由操作者决定。回执按批次、编号检查，不能代替原件复核。
+3. **验证算力**　本机版能在选定环节用 Ollama 处理单条脱敏文本。用同批实验记录对照两种环境的耗时、合格数和合格吞吐。未测试可留空。
+4. **客户方案**　用成本页分别计算整套方案对人工的收益和本地推理替代的差额。确认参数后才写入方案，两项不能相加。导出独立 HTML 或打印为 PDF，包含项目需求、交接表、试点结论和待验证事项。请先脱敏。
+
+编排起点由规则生成，可以增减和改写。现场演练只在浏览器模拟，真实执行需在 WorkBuddy 中核实。业务资料只保留在当前会话，改动任务会使旧试跑和回执失效，刷新前请导出。
+
+## [专项业务演示](https://isbenny.github.io/ai-poc-studio/#studio)
 
 | 点击体验 | 可操作的流程 | 带走的结果 |
 | --- | --- | --- |
@@ -13,7 +24,17 @@ Local-first AI pilot studio for enterprise demos. Run an interactive workflow, r
 | [电商工作台](https://isbenny.github.io/ai-poc-studio/?demo=shop) | 库存预警、大促、短周期补货。试改销量和在途量，再单独确认 | 核对过的采购草稿 CSV |
 | [流程搭建](https://isbenny.github.io/ai-poc-studio/?demo=flow) | 维修、采购、项目交付。使用 → 自定义 2–8 个环节，模拟推进和退回 | 演练流水 CSV |
 
-## 四步操作台
+## [试试混合需求](https://isbenny.github.io/ai-poc-studio/?demo=diagnose)
+
+> 把 60 秒原片剪成 8 秒竖屏短片，再做公众号和小红书的内容排期。
+
+1. 选「视频剪辑」，核对成片时长为 8 秒。内置样片长 12 秒，60 秒是需求描述里的原片长度。
+2. 点「应用需求并验证」，检查出点和画幅。下载现场验证单，核对本轮交付和暂缓的排期任务。
+3. 返回上一步，点「重选交付物」，选「自媒体运营」，改好选题再生成三份草稿。重新配置会替换当前工作台的操作记录，有编辑时请先导出。
+
+诊断使用浏览器内的关键词和单位规则。它能处理常见表达，遇到复杂语义、否定或模糊时间需人工复核。补货只支持连续 7 天的销量，目标覆盖天数可另设。单独下载的验证单省略需求原文和选题，完整场景包保留这些信息，请先脱敏。
+
+## 专项演示的四步操作台
 
 | 步骤 | 现场动作 |
 | --- | --- |
